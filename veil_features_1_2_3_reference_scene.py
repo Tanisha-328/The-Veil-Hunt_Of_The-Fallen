@@ -1859,6 +1859,16 @@ def draw_corrupted_world():
         draw_segment(x - side * 22, y + 15, height * 0.65,
                      x + side * 28, y + 25, height, 11, root, 2)
         draw_segment(x, y, 5, x - side * 110, y - 65, 3, 8, root, 1)
+    if world["level"] == 2:
+        for x, y in ((-540, 80), (520, 640), (-470, 1020)):
+            side = 1 if x > 0 else -1
+            sway = math.sin(game_time * 0.55 + y * 0.01) * 3
+            draw_segment(x, y, 3, x - side * 38, y + 20, 36 + sway,
+                         11, (0.105, 0.065, 0.078), 8)
+            draw_segment(x - side * 38, y + 20, 36 + sway,
+                         x - side * 78, y + 38, 8, 8, (0.12, 0.065, 0.078), 2)
+            draw_segment(x, y, 4, x + side * 45, y - 22, 5,
+                         6, (0.08, 0.055, 0.068), 1)
     if final:
         draw_ellipsoid(0, 210, 2, 125, 75, 0.6, (0.075, 0.026, 0.034))
         for side in (-1, 1):
