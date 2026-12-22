@@ -77,7 +77,8 @@ gateways = [
 TRAVEL_DURATION = 2.8
 
 WORLD_BLOCKERS = {1: tuple(b[:5] for b in TOWN_BUILDINGS) + ((130, 35, 90, 26, 45),),
-                  2: ((0, 1170, 118, 32, 80),), 3: ()}
+                  2: ((0, 1170, 118, 32, 80), (-520, 1760, 160, 260, 180),
+                      (520, 1760, 160, 260, 200)), 3: ()}
 PUZZLE_POS = (0.0, 1170.0)
 PUZZLE_SOLUTION = (0, 4, 2)
 puzzle = {"steps": [2, 6, 5], "angles": [90.0, 270.0, 225.0], "selected": 0,
@@ -1546,11 +1547,23 @@ def draw_puzzle():
     length = puzzle["bridge"] * (BRIDGE_END - BRIDGE_START)
     if length > 0.01:
         draw_box(0, BRIDGE_START + length / 2, 2, 180, length, 5, metal)
+        for y in range(BRIDGE_START + 10, int(BRIDGE_START + length), 24):
+            draw_box(0, y, 5, 168, 3, 1, (0.075, 0.08, 0.09))
         for side in (-1, 1):
             draw_segment(side * 85, BRIDGE_START, 20, side * 85, BRIDGE_START + length, 20, 2, metal, 2)
     for side in (-1, 1):
         edge = LEVEL_BOUNDS[2][1]
         draw_box(side * (edge + 90) / 2, LAB_DOOR, 72.5, edge - 90, 24, 145, (0.085, 0.075, 0.09))
+        for x in (side * 310, side * 680):
+            draw_box(x, LAB_DOOR - 11, 70, 260, 2, 132, (0.105, 0.10, 0.105))
+            draw_box(x, LAB_DOOR - 12, 134, 275, 2, 8, metal)
+            for offset in (-75, 0, 75):
+                draw_box(x + offset, LAB_DOOR - 12.5, 91, 40, 1, 38, (0.018, 0.025, 0.03))
+                draw_segment(x + offset - 17, LAB_DOOR - 13, 73,
+                             x + offset + 12, LAB_DOOR - 13, 107, 1, (0.15, 0.12, 0.12), 0.4)
+            draw_segment(x - 110, LAB_DOOR - 13, 20, x - 70, LAB_DOOR - 13, 110,
+                         5, (0.10, 0.035, 0.045), 1)
+        draw_box(side * 112, LAB_DOOR, 72, 24, 22, 144, (0.14, 0.135, 0.14))
         dx = side * (45 + puzzle["door"] * 130)
         draw_box(dx, LAB_DOOR, 65, 90, 20, 130, metal)
         draw_box(dx, LAB_DOOR - 12, 65, 4, 2, 110, (0.32, 0.12, 0.13))
@@ -1784,7 +1797,8 @@ def draw_floating_particles():
     glBegin(GL_POINTS)
     for i in range(22 if world["level"] != 1 else 8):
         pulse = 0.65 + 0.2 * math.sin(game_time * 0.6 + i * 2.4)
-        glColor3f(0.20 * pulse, 0.23 * pulse, 0.27 * pulse)
+        glColor3f(*((0.32 * pulse, 0.065 * pulse, 0.075 * pulse)
+                    if world["level"] == 2 and i % 4 == 0 else (0.20 * pulse, 0.23 * pulse, 0.27 * pulse)))
         x = left + (i * 193 + game_time * 2) % (right - left)
         y = bottom + (i * 317 + game_time) % (top - bottom)
         z = 22 + (i * 71 + game_time * 3) % 260
@@ -1797,6 +1811,7 @@ def draw_ruined_town():
     if world["level"] != 1:
         draw_corrupted_world()
         if world["level"] == 2:
+            draw_lab_route()
             draw_puzzle()
         draw_supply_cache()
         return
@@ -1811,6 +1826,47 @@ def draw_ruined_town():
     draw_street_lamp(205, 160, 155)
     draw_world_obstacles()
     draw_supply_cache()
+
+def draw_lab_route():
+    metal, root = (0.115, 0.125, 0.135), (0.10, 0.038, 0.05)
+    annexes = WORLD_BLOCKERS[2][1:] + ((-1140, 1060, 220, 260, 210), (1140, 1850, 220, 260, 240))
+    for x, y, width, depth, height in sorted(annexes, key=lambda a: view_depth(a[0], a[1], a[4] / 2), reverse=True):
+        if math.dist((x, y), (player["x"], player["y"])) > 1650:
+            continue
+        draw_ruined_building(x, y, width, depth, height, (0.09, 0.095, 0.10))
+        draw_segment(x, y - depth / 2 - 6, 0, x + 30, y - depth / 2 - 6, height,
+                     8, root, 1)
+    for side in (-1, 1):
+        for y, height in ((-350, 235), (540, 290), (1160, 310), (1940, 330)):
+            x = side * 1050
+            if math.dist((x, y), (player["x"], player["y"])) > 1500:
+                continue
+            draw_segment(x, y, 0, x - side * 25, y + 12, height * 0.6, 14, root, 8)
+            draw_segment(x - side * 25, y + 12, height * 0.6, x + side * 30, y + 28, height, 8, root, 0.7)
+            draw_segment(x - side * 15, y + 8, height * 0.5, x - side * 80, y - 10, height * 0.8, 5, root, 0.5)
+        if abs(player["y"] - 1480) < 900:
+            draw_segment(side * 300, 1480, -30, side * 245, 1495, 170, 18, root, 10)
+            draw_segment(side * 245, 1495, 170, side * 110, 1510, 290, 10, root, 2)
+            sway = math.sin(game_time * 0.55 + side) * 5
+            draw_segment(side * 180, 1502, 250, side * 180 + sway, 1498, 190, 4, root, 0.6)
+        for y in (1700, 2100):
+            draw_segment(side * 1060, y, 0, side * 1040, y, 275, 8, metal, 6)
+            draw_segment(side * 1040, y, 275, side * 580, y + 40, 255, 5, metal, 3)
+            sway = math.sin(game_time * 0.5 + y) * 4
+            draw_segment(side * 630, y + 35, 255, side * 620 + sway, y + 20, 170, 5, root, 0.7)
+        draw_box(side * 1070, 1250, 28, 30, 28, 52, metal, side * 8)
+        draw_box(side * 1070, 1233, 36, 22, 2, 16, (0.025, 0.03, 0.035))
+    for x, y in ((-500, 350), (520, 800), (-500, 1080), (520, 2020)):
+        draw_segment(x, y, 3, x - math.copysign(85, x), y + 55, 5, 8, root, 3)
+        draw_segment(x - math.copysign(85, x), y + 55, 5,
+                     x - math.copysign(130, x), y + 105, 3, 3, root, 0.6)
+    shadow = math.sin(game_time * 0.18)
+    if shadow > 0.75:
+        x = -620 + math.sin(game_time * 0.35) * 25
+        for side in (-1, 1):
+            draw_segment(x, 2550, 310, x + side * 70, 2550, 345, 4, (0.025, 0.018, 0.025), 2)
+            draw_segment(x + side * 70, 2550, 345, x + side * 125, 2550, 290 + shadow * 8,
+                         2, (0.025, 0.018, 0.025), 0.2)
 
 def draw_supply_cache():
     sx, sy = SUPPLY_POS[world["level"]]
