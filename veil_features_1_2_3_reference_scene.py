@@ -20,7 +20,6 @@ import time
 #
 # OpenGL calls are limited to the functions/constants already
 # demonstrated in the supplied Lab Assignment 03 template.
-# Python's math and time modules are used for game calculations.
 # ============================================================
 
 WINDOW_WIDTH = 1000
@@ -29,7 +28,7 @@ FOV_Y = 72
 LEVEL_BOUNDS = {1: (-205, 205, -430, 370), 2: (-1000, 1000, -900, 2450),
                 3: (-250, 250, -300, 310)}
 LAB_DOOR, BRIDGE_START, BRIDGE_END = 1350, 1390, 1570
-COMBAT_GOALS = {1: 5, 2: 6}
+COMBAT_GOALS = {1: 5, 2: 8}
 BOSS_SCALE = 1.35
 POSSESSION_THRESHOLD, POSSESSION_RESIST_PRESSES = 100.0, 8
 COLLAPSE_DURATION = 45.0
@@ -50,7 +49,6 @@ player = {
     "corruption": 0.0,
 }
 
-# Feature 1: weapon definitions and ammunition management.
 weapons = {
     "pistol": {
         "name": "Pistol",
@@ -112,18 +110,16 @@ message_until = time.time() + 5.0
 # One shared GLU quadric is created after the window is initialized.
 quadric = None
 
-# Feature 2: two enemy types with different AI states.
 enemies = [
     {
         "type": "demobat",
         "level": 1,
         "x": -55.0, "y": -70.0, "z": 145.0,
         "health": 65.0, "max_health": 65.0,
-        "state": "PATROL", "attack_cooldown": 1.8, "retreat_timer": 0.0,
+        "state": "PATROL", "attack_cooldown": 1.8,
     },
 ]
 
-# Feature 3: Vecna's health determines his current combat phase.
 boss = {
     "x": 0.0,
     "y": 2110.0,
@@ -137,7 +133,6 @@ boss = {
     "vine_active_timer": 0.0,
 }
 
-# Psychic projectiles launched by Vecna.
 psychic_projectiles = []
 
 # Member 03's event systems share the current level, weapons and collision helpers.
@@ -150,11 +145,9 @@ def create_vines():
                                         (2, -260, 2070, False),
                                         (3, -155, -30, False), (3, 155, 160, True))]
 
-
 def create_rift_anchors():
     return [dict(x=x, y=y, health=100.0, max_health=100.0, destroyed=False, shake=0.0)
             for x, y in ((-165, 45), (165, 95), (0, 250))]
-
 
 vines = create_vines()
 rift_anchors, rift_fragments = create_rift_anchors(), []
@@ -165,14 +158,12 @@ boss_defeated = False
 game_over = False
 victory = False
 
-
 # --------------------------- Utility ---------------------------
 
 def set_message(text, duration=2.0):
     global message_text, message_until
     message_text = text
     message_until = time.time() + duration
-
 
 def reset_game():
     """Restore the player, enemies, boss, weapons and timers to the start state."""
@@ -201,7 +192,7 @@ def reset_game():
             "level": 1,
             "x": -55.0, "y": -70.0, "z": 145.0,
             "health": 65.0, "max_health": 65.0,
-            "state": "PATROL", "attack_cooldown": 1.8, "retreat_timer": 0.0,
+            "state": "PATROL", "attack_cooldown": 1.8,
         },
     ]
 
@@ -245,10 +236,8 @@ def reset_game():
     last_update_time = time.perf_counter()
     set_message("Follow the abandoned street. Stay alert.", 3.0)
 
-
 def clamp(value, low, high):
     return max(low, min(high, value))
-
 
 def start_possession():
     if possession["active"]:
@@ -447,7 +436,6 @@ def damage_rift_anchor(anchor, damage):
     if destroyed_count == 3:
         begin_dimensional_collapse()
 
-
 def update_rift_anchors(dt):
     for anchor in rift_anchors:
         anchor["shake"] = max(0.0, anchor["shake"] - dt)
@@ -463,7 +451,6 @@ def update_rift_anchors(dt):
     rift_fragments[:] = remaining
 
 def begin_dimensional_collapse():
-    # The last post-boss anchor starts the timed escape.
     if collapse["active"] or not boss_defeated or not all(a["destroyed"] for a in rift_anchors):
         return
     collapse["active"] = True
@@ -497,11 +484,9 @@ def interact_with_world():
         set_message("Reach the shrinking escape rift before pressing E.")
     return True
 
-
 def combat_complete(level):
     required = COMBAT_GOALS[level]
     return world["kills"][level] >= required and world["spawned"].get(level, 0) >= required
-
 
 def spawn_safe(enemy_type, elite=False):
     level = world["level"]
@@ -528,7 +513,6 @@ def spawn_safe(enemy_type, elite=False):
         enemies[-1].update(health=125.0, max_health=125.0)
     return True
 
-
 def update_waves(dt):
     level = world["level"]
     if level == 3 or puzzle["mode"]:
@@ -549,19 +533,18 @@ def update_waves(dt):
     limit = COMBAT_GOALS[level]
     if spawned >= limit:
         return
-    if level == 2 and player["y"] < (-500 if spawned < 2 else 300 if spawned < 4 else 1800):
+    if level == 2 and player["y"] < (-500 if spawned < 2 else 300 if spawned < 4 else 850 if spawned < 6 else 1800):
         return
     world["wave_timer"][level] = max(0, world["wave_timer"][level] - dt)
     if world["wave_timer"][level] > 0:
         return
-    for _ in range(min(1 if level == 2 else 2, limit - spawned)):
+    for _ in range(min(2, limit - spawned)):
         index = world["spawned"][level]
         kind = "demobat" if level == 1 else "demogorgon"
-        if spawn_safe(kind, elite=level == 2 and index >= 4):
+        if spawn_safe(kind, elite=level == 2 and index >= COMBAT_GOALS[2] - 2):
             world["spawned"][level] += 1
     world["wave_timer"][level] = 3.5 if level == 2 else 2.5
-    set_message("A creature approaches. Keep space and aim at its body.", 2.5)
-
+    set_message("Creatures approach. Keep space and aim at their bodies.", 2.5)
 
 def damage_enemy(enemy, damage):
     if enemy["health"] <= 0:
@@ -578,7 +561,6 @@ def damage_enemy(enemy, damage):
         set_message(f"{enemy['type'].title()} eliminated!", 1.2)
     else:
         set_message(f"Hit {enemy['type'].title()} for {int(damage)} damage.", 0.7)
-
 
 def update_puzzle(dt):
     for i in range(3):
@@ -601,7 +583,6 @@ def update_puzzle(dt):
         puzzle["door"] = clamp(puzzle["unlock"] / 1.4, 0, 1)
         puzzle["bridge"] = 1.0 if puzzle["unlock"] >= 2.4 else max(0, (puzzle["unlock"] - 0.8) / 1.6)
 
-
 def collision_boxes():
     boxes = list(WORLD_BLOCKERS[world["level"]])
     if world["level"] == 2:
@@ -617,14 +598,12 @@ def collision_boxes():
                 boxes.append((side * (edge + 90) / 2, middle, edge - 90, gap, 0))
     return boxes
 
-
 def blocked_in_world(x, y, radius=25.0, min_height=0):
     left, right, bottom, top = LEVEL_BOUNDS[world["level"]]
     return (not (left + radius <= x <= right - radius and bottom + radius <= y <= top - radius)
             or any(height >= min_height and abs(x - bx) < sx / 2 + radius
                    and abs(y - by) < sy / 2 + radius
                    for bx, by, sx, sy, height in collision_boxes()))
-
 
 def move_in_world(actor, dx, dy, radius=25.0, min_height=0):
     """Bounded small steps prevent tunnelling and allow sliding along walls."""
@@ -638,7 +617,6 @@ def move_in_world(actor, dx, dy, radius=25.0, min_height=0):
             if not blocked_in_world(x, y, radius, min_height):
                 actor[axis] = value
 
-
 def toggle_shield():
     if (world["level"] == 1 or world["elapsed"] is not None or puzzle["mode"]
             or game_over or victory or game_time < shield["toggle_after"]):
@@ -649,7 +627,6 @@ def toggle_shield():
         return
     shield["active"] = not shield["active"]
     set_message("Shield deploying. Melee still hurts!" if shield["active"] else "Shield retracting.", 1.7)
-
 
 def update_shield(dt):
     incompatible = game_over or victory or world["level"] == 1 or world["elapsed"] is not None or puzzle["mode"]
@@ -669,7 +646,6 @@ def update_shield(dt):
             shield["durability"] += restored
             crystal.update(collected=True, effect=0.65)
             set_message(f"Shield Energy +{int(restored)}", 1.8)
-
 
 def intercept_psychic(projectile, start, end):
     if not shield["active"] or shield["durability"] <= 0 or world["level"] == 1:
@@ -698,7 +674,6 @@ def intercept_psychic(projectile, start, end):
         set_message("Mouth bolt blocked!" if projectile.get("kind") == "venom" else "Psychic attack blocked!", 1.2)
     return True
 
-
 def gateway_visible(gate):
     if world["level"] == 3 and boss_defeated:
         return False
@@ -706,16 +681,13 @@ def gateway_visible(gate):
            or (world["domain_open"] and puzzle["solved"] and puzzle["bridge"] >= 1
                and combat_complete(2) and boss.get("retreat_timer", 0) <= 0))
 
-
 def nearby_gateway():
     return next((gate for gate in gateways if gateway_visible(gate)
                  and math.dist((player["x"], player["y"]), gate["positions"][world["level"]]) <= 105), None)
 
-
 def boss_present():
     return world["level"] == 3 or (world["level"] == 2 and player["y"] >= BRIDGE_END and
            (not world["domain_open"] or boss.get("retreat_timer", 0) > 0))
-
 
 def handle_interaction():
     """E dispatches exactly one nearby interaction."""
@@ -752,7 +724,6 @@ def handle_interaction():
         vine["trapping"] = False
     set_message("The gateway is opening...", TRAVEL_DURATION)
     return True
-
 
 def update_gateway(dt):
     world["grace"] = max(0.0, world["grace"] - dt)
@@ -798,7 +769,6 @@ def update_gateway(dt):
         world.update(elapsed=None, gateway=None, switched=False, grace=0.9)
         input_pulses.clear()
 
-
 def ray_barrier_hit(origin, direction, barrier):
     bx, by, sx, sy, height = barrier
     near, far = 0.0, 750.0
@@ -815,7 +785,6 @@ def ray_barrier_hit(origin, direction, barrier):
                 return None
     return near
 
-
 def turn_toward(actor, dx, dy, dt, speed=220.0):
     """Models face local -Y; rotate along the shortest arc toward their target."""
     target = math.degrees(math.atan2(dx, -dy))
@@ -824,7 +793,6 @@ def turn_toward(actor, dx, dy, dt, speed=220.0):
     step = clamp(delta, -speed * dt, speed * dt)
     actor["heading"] = (previous + step) % 360.0
     return step / max(dt, 0.0001)
-
 
 def update_player(dt):
     """Integrate bounded input pulses at a fixed speed, including diagonal input."""
@@ -856,7 +824,6 @@ def update_player(dt):
         if vine_blocks_position(player["x"], player["y"]) and not vine_blocks_position(old_x, old_y):
             player["x"], player["y"] = old_x, old_y
 
-
 def get_aim_direction():
     yaw = math.radians(player["yaw"])
     pitch = math.radians(player["pitch"])
@@ -868,19 +835,16 @@ def get_aim_direction():
         return 0.0, 1.0, 0.0
     return dx / length, dy / length, dz / length
 
-
 def view_depth(x, y, z):
     """Camera-space depth for coarse painter ordering within the Lab whitelist."""
     dx, dy, dz = get_aim_direction()
     return ((x - player["x"]) * dx + (y - player["y"]) * dy + (z - player["z"]) * dz)
-
 
 def distance_3d(x1, y1, z1, x2, y2, z2):
     dx = x2 - x1
     dy = y2 - y1
     dz = z2 - z1
     return math.sqrt(dx * dx + dy * dy + dz * dz)
-
 
 def ray_sphere_hit(origin, direction, center, radius, max_distance=750.0):
     """Return distance to the first ray/sphere intersection, or None."""
@@ -902,7 +866,6 @@ def ray_sphere_hit(origin, direction, center, radius, max_distance=750.0):
         return t
     return None
 
-
 def reload_weapon():
     weapon = weapons[selected_weapon]
     needed = weapon["capacity"] - weapon["ammo"]
@@ -916,7 +879,6 @@ def reload_weapon():
     weapon["ammo"] += loaded
     weapon["reserve"] -= loaded
     set_message(f"{weapon['name']} reloaded: {loaded} rounds.")
-
 
 # ---------------- Feature 1: Combat / weapons ----------------
 
@@ -949,7 +911,6 @@ def fire_weapon():
         if hit is not None:
             nearest_distance = min(nearest_distance, hit)
 
-    # Check living enemies.
     for enemy in enemies:
         if enemy["health"] <= 0 or enemy["level"] != world["level"]:
             continue
@@ -1047,13 +1008,11 @@ def fire_weapon():
         else:
             set_message(f"Vecna hit for {int(damage)} damage!")
 
-
 def switch_weapon(name):
     global selected_weapon
     if name in weapons:
         selected_weapon = name
         set_message(f"Equipped {weapons[name]['name']}.", 1.5)
-
 
 # ---------------- Feature 2: Creature AI ----------------
 
@@ -1073,10 +1032,9 @@ def spawn_enemy(enemy_type, x, y, z=0.0):
             "level": world["level"],
             "health": 65.0, "max_health": 65.0,
             "state": "CHASE", "attack_cooldown": 1.8,
-            "retreat_timer": 0.0, "patrol_timer": 1.2,
+            "patrol_timer": 1.2,
         })
     return True
-
 
 def advance_ground(actor, target, speed, dt, stop=0, radius=22):
     point = actor.get("detour", target)
@@ -1103,7 +1061,6 @@ def advance_ground(actor, target, speed, dt, stop=0, radius=22):
                    and bottom + radius <= q[1] <= top - radius and not blocked_in_world(*q, radius)]
         if corners:
             actor["detour"] = min(corners, key=lambda q: math.dist(old, q) + math.dist(q, target))
-
 
 def update_demogorgon(enemy, dt):
     dx, dy = player["x"] - enemy["x"], player["y"] - enemy["y"]
@@ -1169,7 +1126,8 @@ def update_demogorgon(enemy, dt):
     enemy["closing"] = distance > 230 or (enemy.get("closing", True) and distance > preferred + 0.001)
     if enemy["closing"]:
         enemy["state"] = "CHASE"
-        advance_ground(enemy, (player["x"], player["y"]), 105 if enemy.get("elite") else 94, dt, stop=preferred)
+        speed = 105 if enemy.get("elite") else 94
+        advance_ground(enemy, (player["x"], player["y"]), speed * (1.18 if world["level"] == 2 else 1), dt, stop=preferred)
     elif distance <= 200 and enemy["attack_cooldown"] == 0:
         enemy.pop("detour", None)
         enemy.update(state="WINDUP", melee_timer=0.96, melee_hit=False,
@@ -1178,14 +1136,12 @@ def update_demogorgon(enemy, dt):
     else:
         enemy["state"] = "STALK"
 
-
 def demogorgon_mouth(enemy):
     scale = 0.90 if enemy.get("elite") else 0.82
     angle, tilt = math.radians(enemy.get("heading", 0)), math.radians(7)
     front = (-36 * math.cos(tilt) - 135 * math.sin(tilt)) * scale
     return (enemy["x"] - math.sin(angle) * front, enemy["y"] + math.cos(angle) * front,
             (135 * math.cos(tilt) - 36 * math.sin(tilt)) * scale)
-
 
 def update_demobat(enemy, dt):
     if not enemy.get("awake", False):
@@ -1205,49 +1161,44 @@ def update_demobat(enemy, dt):
 
     dx, dy = player["x"] - enemy["x"], player["y"] - enemy["y"]
     distance = math.hypot(dx, dy)
+    preferred, minimum, reach = 150.0, 115.0, 165.0
     ux, uy = (dx / distance, dy / distance) if distance > 0.001 else (0, -1)
     enemy["attack_cooldown"] = max(0, enemy["attack_cooldown"] - dt)
-    enemy["retreat_timer"] = max(0, enemy["retreat_timer"] - dt)
     travel = 0.0
-    if enemy["retreat_timer"] > 0:
-        enemy["state"] = "RETREAT"
-        travel = -min(70 * dt, max(0, 210 - distance))
-    elif enemy.get("dive_timer", 0) > 0:
+    if enemy.get("dive_timer", 0) > 0:
         enemy["state"] = "ATTACK"
         enemy["dive_timer"] = max(0, enemy["dive_timer"] - dt)
         if enemy["dive_timer"] <= 0.55:
-            travel = min(170 * dt, max(0, distance - 115))
+            travel = min(170 * dt, max(0, distance - minimum))
         if enemy["dive_timer"] <= 0.2:
-            if distance < 145 and abs(enemy["z"] - player["z"]) < 70:
+            if distance <= reach and abs(enemy["z"] - player["z"]) < 70:
                 player["health"] = max(0, player["health"] - 7)
                 add_psychic_corruption(4)
-                set_message("Demobat strikes, then retreats!", 1)
-            enemy.update(dive_timer=0.0, retreat_timer=1.3, attack_cooldown=3.4)
-    elif distance > 180.01:
+                set_message("Demobat strike! Keep moving and fire.", 1)
+            enemy.update(dive_timer=0.0, attack_cooldown=2.4)
+    elif distance > preferred + 0.01:
         enemy["state"] = "CHASE"
-        travel = min((44 if distance < 250 else 38) * dt, distance - 180)
+        travel = min((44 if distance < 250 else 38) * dt, distance - preferred)
     elif enemy["attack_cooldown"] <= 0:
-        enemy.update(state="ATTACK", dive_timer=0.9)
+        enemy.update(state="ATTACK", dive_timer=0.8)
         set_message("The bat draws back to dive. Aim at its body.", 1)
     else:
         enemy["state"] = "RECOVER"
-    weave = math.sin(game_time * 1.2 + enemy.get("seed", 0)) * 10 * dt
+    weave = math.sin(game_time * 1.2 + enemy.get("seed", 0)) * (20 if enemy["state"] == "RECOVER" else 10) * dt
     move_in_world(enemy, ux * travel - uy * weave, uy * travel + ux * weave, 18, enemy["z"] - 12)
     distance = math.hypot(enemy["x"] - player["x"], enemy["y"] - player["y"])
-    if distance < 115:
+    if distance < minimum:
         away = ((enemy["x"] - player["x"]) / distance,
                 (enemy["y"] - player["y"]) / distance) if distance > 0.001 else (-ux, -uy)
-        move_in_world(enemy, away[0] * (115 - distance), away[1] * (115 - distance), 18, enemy["z"] - 12)
-    retreating = enemy["state"] == "RETREAT"
-    turn_rate = turn_toward(enemy, -dx if retreating else dx, -dy if retreating else dy, dt, 180)
+        move_in_world(enemy, away[0] * (minimum - distance), away[1] * (minimum - distance), 18, enemy["z"] - 12)
+    turn_rate = turn_toward(enemy, dx, dy, dt, 180)
     target_bank = clamp(-turn_rate * 0.07, -18, 18)
     enemy["bank"] = enemy.get("bank", 0) + (target_bank - enemy.get("bank", 0)) * min(1, 5 * dt)
-    height = player["z"] + 42 + (18 if retreating else 0) + math.sin(game_time * 1.6) * 5
+    height = player["z"] + 42 + math.sin(game_time * 1.6) * 5
     enemy["z"] = clamp(enemy["z"] + (height - enemy["z"]) * min(1, dt * 1.8), 95, 190)
-    pitch = 15 if retreating else -18 if enemy["state"] == "ATTACK" else -4
+    pitch = -18 if enemy["state"] == "ATTACK" else -4
     enemy["flight_pitch"] = enemy.get("flight_pitch", 0) + (pitch - enemy.get("flight_pitch", 0)) * min(1, dt * 5)
-    enemy["wing_phase"] = enemy.get("wing_phase", 0) + dt * (12 if retreating else 8)
-
+    enemy["wing_phase"] = enemy.get("wing_phase", 0) + dt * (12 if enemy["state"] == "ATTACK" else 8)
 
 def update_enemies(dt):
     for enemy in enemies:
@@ -1267,7 +1218,6 @@ def update_enemies(dt):
         update_demogorgon(enemy, dt)
     enemies[:] = [e for e in enemies if e["health"] > 0 or e.get("death_time", 0) < 1.2]
 
-
 # ---------------- Feature 3: Vecna boss AI ----------------
 
 def current_boss_phase():
@@ -1278,11 +1228,9 @@ def current_boss_phase():
         return 2
     return 3
 
-
 def launch_psychic_projectile(offset_angle=0.0, damage=12.0, corruption=12.0, speed=155.0):
     if world["level"] != 1 and not shield["taught"]:
         shield.update(taught=True, hint_until=game_time + 9)
-    # Aim from Vecna toward the player's current position.
     dx = player["x"] - boss["x"]
     dy = player["y"] - boss["y"]
     dz = (player["z"] - 5.0) - 105.0 * BOSS_SCALE
@@ -1308,7 +1256,6 @@ def launch_psychic_projectile(offset_angle=0.0, damage=12.0, corruption=12.0, sp
         "corruption": corruption,
         "life": 7.0,
     })
-
 
 def boss_attack():
     phase = boss["phase"]
@@ -1350,7 +1297,6 @@ def boss_attack():
         boss["attack_cooldown"] *= 0.8
         if phase == 3:
             launch_psychic_projectile(0, damage=16, corruption=20, speed=200)
-
 
 def update_boss(dt):
     if boss["health"] <= 0 or not boss_present() or not world["encounter"]:
@@ -1398,7 +1344,6 @@ def update_boss(dt):
     if boss["attack_cooldown"] <= 0.0:
         boss_attack()
 
-
 def update_psychic_projectiles(dt):
     remaining = []
     for projectile in psychic_projectiles:
@@ -1431,7 +1376,6 @@ def update_psychic_projectiles(dt):
             remaining.append(projectile)
 
     psychic_projectiles[:] = remaining
-
 
 # --------------------------- Game update ---------------------------
 
@@ -1491,13 +1435,11 @@ def update_game(dt):
         input_pulses.clear()
         set_message("YOU HAVE FALLEN. Press R to restart.", 20.0)
 
-
 # --------------------------- Drawing helpers ---------------------------
 
 def text_width(text):
     return sum(18 if c in "MW@%#mw" else 14 if c.isupper() else
                5 if c in " il.,:;'!|/[]" else 10 for c in text)
-
 
 def draw_text(x, y, text, font=GLUT_BITMAP_HELVETICA_18):
     while text_width(text) > WINDOW_WIDTH - 36:
@@ -1521,14 +1463,12 @@ def draw_text(x, y, text, font=GLUT_BITMAP_HELVETICA_18):
     glPopMatrix()
     glMatrixMode(GL_MODELVIEW)
 
-
 def draw_sphere(x, y, z, radius, color):
     glPushMatrix()
     glColor3f(color[0], color[1], color[2])
     glTranslatef(x, y, z)
     gluSphere(quadric, radius, 12, 12)
     glPopMatrix()
-
 
 def draw_cylinder(x, y, z, base_radius, top_radius, height, color, rotation=0.0, axis=(0, 0, 1)):
     glPushMatrix()
@@ -1538,7 +1478,6 @@ def draw_cylinder(x, y, z, base_radius, top_radius, height, color, rotation=0.0,
         glRotatef(rotation, axis[0], axis[1], axis[2])
     gluCylinder(quadric, base_radius, top_radius, height, 10, 4)
     glPopMatrix()
-
 
 def draw_box(x, y, z, sx, sy, sz, color, rotation=0.0, axis=(0, 0, 1)):
     """Draw a scaled cube; uses only primitives from the Lab 03 template."""
@@ -1550,7 +1489,6 @@ def draw_box(x, y, z, sx, sy, sz, color, rotation=0.0, axis=(0, 0, 1)):
     glColor3f(color[0], color[1], color[2])
     glutSolidCube(1.0)
     glPopMatrix()
-
 
 def draw_ellipsoid(x, y, z, sx, sy, sz, color, sculpted=False):
     """Draw an ellipsoid from the template's GLU sphere primitive."""
@@ -1568,7 +1506,6 @@ def draw_ellipsoid(x, y, z, sx, sy, sz, color, sculpted=False):
         glEnd()
     glPopMatrix()
 
-
 # Cached front-facing facets give the large body shapes volume using colours only.
 FLESH_FACES = []
 for band in range(5):
@@ -1584,7 +1521,6 @@ for band in range(5):
             face.append((px, py, pz, tint))
         FLESH_FACES.append(face)
 FLESH_FACES.sort(key=lambda face: sum(v[1] for v in face), reverse=True)
-
 
 def draw_segment(x1, y1, z1, x2, y2, z2, radius, color, tip_radius=None):
     """Draw a tapered 3D segment between two points using a GLU cylinder."""
@@ -1605,7 +1541,6 @@ def draw_segment(x1, y1, z1, x2, y2, z2, radius, color, tip_radius=None):
     glColor3f(color[0], color[1], color[2])
     gluCylinder(quadric, radius, tip_radius, length, 8, 3)
     glPopMatrix()
-
 
 def draw_gateway(gate):
     active = world["gateway"] is gate and world["elapsed"] is not None
@@ -1635,7 +1570,6 @@ def draw_gateway(gate):
         draw_segment(bend, -2, 112, i * 3 - 3, 2, 205, 1.1, (0.22, 0.035, 0.06), 0.3)
     glPopMatrix()
 
-
 def draw_world_label(x, y, z, text):
     if not puzzle["mode"] and math.dist((x, y, z), (player["x"], player["y"], player["z"])) > 330:
         return
@@ -1647,7 +1581,6 @@ def draw_world_label(x, y, z, text):
     for ch in text:
         glutBitmapCharacter(GLUT_BITMAP_HELVETICA_18, ord(ch))
     glPopMatrix()
-
 
 def draw_puzzle():
     if world["level"] != 2:
@@ -1726,7 +1659,6 @@ def draw_sky_backdrop():
         draw_segment(x - 10, north - 190, height * 0.6, x + 60, north - 190, height + 30,
                      6, (0.025, 0.028, 0.037), 1)
 
-
 def draw_road_and_puddles():
     glBegin(GL_QUADS)
     for x1, x2, y1, y2, z, color in (
@@ -1767,7 +1699,6 @@ def draw_ruined_building(x, y, width, depth, height, tint):
         draw_box(road_side, y + side * depth * 0.25, height * 0.46, 3, 22, 26, (0.024, 0.038, 0.052))
     draw_box(x, front - 3, 22, 20, 3, 43, (0.012, 0.017, 0.025))
 
-
 def draw_abandoned_bus():
     """The stranded bus anchors the west side without narrowing the road."""
     glPushMatrix()
@@ -1789,7 +1720,6 @@ def draw_abandoned_bus():
     draw_box(13, 30, 137, 86, 80, 6, (0.10, 0.105, 0.12), 16, (0, 1, 0))
     glPopMatrix()
 
-
 def draw_abandoned_car(x, y, scale=1.0, color=(0.10, 0.115, 0.13)):
     glPushMatrix()
     glTranslatef(x, y, 0)
@@ -1807,7 +1737,6 @@ def draw_abandoned_car(x, y, scale=1.0, color=(0.10, 0.115, 0.13)):
     draw_box(78, 25, 40, 4, 59, 32, (0.08, 0.09, 0.10), 28)
     glPopMatrix()
 
-
 def draw_street_lamp(x, y, height=230.0):
     draw_cylinder(x, y, 0, 5, 3, height, (0.065, 0.075, 0.09))
     draw_segment(x, y, height - 6, x + 35, y - 4, height, 3, (0.085, 0.095, 0.11), 2)
@@ -1815,7 +1744,6 @@ def draw_street_lamp(x, y, height=230.0):
     pulse = 0.85 + 0.15 * math.sin(game_time * 1.8 + y) ** 6
     draw_box(x + 35, y - 5, height - 9, 15, 10, 2,
              (0.30 * pulse, 0.38 * pulse, 0.44 * pulse))
-
 
 def draw_lab_remnants():
     draw_ruined_building(265, 190, 92, 92, 78, (0.13, 0.14, 0.155))
@@ -1828,7 +1756,6 @@ def draw_lab_remnants():
         draw_segment(220, y + 45, 0, 220, y + 90, 42, 2, metal, 1)
     draw_box(265, 141, 61, 55, 3, 13, (0.19, 0.20, 0.21))
     draw_world_label(250, 138, 63, "HNL")
-
 
 def draw_street_debris():
     for x, y in ((-190, -100), (190, 130)):
@@ -1860,7 +1787,6 @@ def draw_energy_crystals():
         glEnd()
         draw_box(0, 0, 0, 3, 3, 26, (0.50, 0.57, 0.59))
         glPopMatrix()
-
 
 def draw_shield():
     if world["level"] == 1 or (shield["spread"] <= 0 and shield["break_time"] <= 0):
@@ -1897,7 +1823,6 @@ def draw_shield():
             draw_segment(-12, -2, -18, 9, -2, 18, 0.8, color, 0.4)
         glPopMatrix()
 
-
 def draw_floating_particles():
     left, right, bottom, top = LEVEL_BOUNDS[world["level"]]
     glPointSize(2)
@@ -1912,7 +1837,6 @@ def draw_floating_particles():
     glEnd()
     glPointSize(1)
 
-
 def draw_ruined_town():
     draw_sky_backdrop()
     if world["level"] != 1:
@@ -1925,7 +1849,7 @@ def draw_ruined_town():
     landmarks = [(b[0], b[1], draw_ruined_building, b) for b in TOWN_BUILDINGS] + [
         (265, 190, draw_lab_remnants, ()), (-275, 35, draw_abandoned_bus, ()),
         (260, -285, draw_abandoned_car, (260, -285, 0.60))]
-    for x, y, draw, args in sorted(landmarks, key=lambda a: view_depth(a[0], a[1], 60), reverse=True):
+    for _, _, draw, args in sorted(landmarks, key=lambda a: view_depth(a[0], a[1], 60), reverse=True):
         draw(*args)
     draw_street_debris()
     draw_street_lamp(-200, -240, 140)
@@ -1933,13 +1857,11 @@ def draw_ruined_town():
     draw_world_obstacles()
     draw_supply_cache()
 
-
 def draw_supply_cache():
     sx, sy = SUPPLY_POS[world["level"]]
     draw_box(sx, sy, 14, 32, 26, 28, (0.13, 0.14, 0.13))
     draw_box(sx, sy - 14, 17, 22, 2, 5, (0.40, 0.34, 0.25))
     draw_world_label(sx - 25, sy - 16, 40, "SUPPLY")
-
 
 def draw_corrupted_world():
     draw_floor()
@@ -1990,7 +1912,6 @@ def draw_floor():
     for x, y in ((80, -80), (-50, 175)):
         draw_ellipsoid(x, y, 2, 45, 22, 0.5, (0.085, 0.025, 0.035))
 
-
 def draw_vines():
     for vine in vines:
         if not vine["alive"] or vine["level"] != world["level"]:
@@ -2015,7 +1936,6 @@ def draw_vines():
         if vine["state"] != "falling":
             tip = get_vine_segments(vine)[2][1]
             draw_sphere(tip[0], tip[1], tip[2], 7.0, color)
-
 
 def draw_rift_anchors():
     if world["level"] != 3 or not boss_defeated:
@@ -2122,7 +2042,6 @@ def draw_jointed_limb(root, joint, tip, radius, color):
     draw_sphere(*joint, radius * 0.86, color)
     draw_segment(*joint, *tip, radius * 0.85, color, radius * 0.58)
 
-
 def draw_demogorgon(enemy):
     stride = enemy.get("stride", 0.0)
     gait = math.sin(stride) if enemy.get("awake", False) and enemy["state"] in ("CHASE", "RECOVER") else 0
@@ -2191,10 +2110,9 @@ def draw_demogorgon(enemy):
     glPopMatrix()
     glPopMatrix()
 
-
 def draw_demobat(enemy):
     phase = enemy.get("wing_phase", game_time * 10.0)
-    amplitude = 40 if enemy["state"] == "RETREAT" else 20 if enemy["state"] == "RECOVER" else 30
+    amplitude = 20 if enemy["state"] == "RECOVER" else 30
     flap = math.sin(phase + 0.35 * math.sin(phase)) * amplitude
     fold = 8 + max(0, math.cos(phase + 0.6)) * 14
     body, membrane, bone = (0.065, 0.067, 0.075), (0.115, 0.115, 0.13), (0.20, 0.18, 0.18)
@@ -2252,7 +2170,6 @@ def draw_creature(enemy):
     else:
         draw_demobat(enemy)
     glPopMatrix()
-
 
 def draw_vecna():
     if not boss_present():
@@ -2347,7 +2264,6 @@ def draw_vecna():
     glPopMatrix()
     glPopMatrix()
 
-
 def draw_psychic_projectiles():
     for projectile in sorted(psychic_projectiles,
                              key=lambda p: view_depth(p["x"], p["y"], p["z"]), reverse=True):
@@ -2367,7 +2283,6 @@ def draw_psychic_projectiles():
         draw_sphere(x, y, z, 10 + math.sin(game_time * 18) * 1.2, (0.95, 0.12, 0.22))
         dx, dy, dz = get_aim_direction()
         draw_sphere(x - dx * 7, y - dy * 7, z - dz * 7, 4, (1.0, 0.65, 0.52))
-
 
 def draw_first_person_weapon():
     # Place the weapon in front of the camera using the camera's basis vectors.
@@ -2427,7 +2342,6 @@ def draw_first_person_weapon():
 
     glPopMatrix()
 
-
 # --------------------------- Camera ---------------------------
 
 def setupCamera():
@@ -2454,7 +2368,6 @@ def setupCamera():
         math.cos(yaw) * math.sin(roll), -math.sin(yaw) * math.sin(roll), math.cos(roll),
     )
 
-
 # --------------------------- HUD ---------------------------
 
 def navigation_target():
@@ -2474,6 +2387,8 @@ def navigation_target():
             return "Southern encounter", (0, -460)
         if world["kills"][2] < 4:
             return "Wasteland crossing", (0, 360)
+        if world["kills"][2] < 6:
+            return "Lock approach", (0, 880)
         if not puzzle["solved"]:
             return "HNL mechanical lock", (0, PUZZLE_POS[1] - 150)
         if player["y"] < LAB_DOOR - 70:
@@ -2492,7 +2407,6 @@ def navigation_target():
             a = min(remaining, key=lambda a: math.dist((a["x"], a["y"]), (player["x"], player["y"])))
             return "Rift anchor", (a["x"], a["y"])
     return "Vecna", (boss["x"], boss["y"])
-
 
 def draw_hud():
     weapon, level = weapons[selected_weapon], world["level"]
@@ -2569,7 +2483,7 @@ def draw_hud():
     if level == 1:
         objective = "Defeat five slow-moving Demobats." if not combat_complete(1) else "Approach the northern tear and press E."
     elif level == 2:
-        objective = ("Clear six Demogorgons; restore the laboratory bridge." if not puzzle["solved"] else
+        objective = ("Clear eight Demogorgons; restore the laboratory bridge." if not puzzle["solved"] else
                      "The bridge is extending. Wait before crossing." if puzzle["bridge"] < 1 else
                      "Cross north and clear the remaining Demogorgons." if not combat_complete(2) else
                      "Enter the northern tear." if world["domain_open"] else "Confront Vecna beyond the bridge.")
@@ -2595,14 +2509,11 @@ def draw_hud():
             prompt = "Defeat five Demobats to unseal this rift" if level == 1 and not combat_complete(1) else f"Press E to enter Level {target}"
             draw_text(280, 170, prompt)
 
-
 # --------------------------- Input callbacks ---------------------------
 
 def keyboardListener(key, x, y):
     key = key.lower()
 
-    # R restarts the complete game after death or victory.
-    # While playing, R continues to reload the selected weapon.
     if key == b'r' and (game_over or victory):
         reset_game()
         return
@@ -2641,7 +2552,6 @@ def keyboardListener(key, x, y):
     elif key == b'f':
         toggle_shield()
 
-
 def specialKeyListener(key, x, y):
     # Arrow keys control aim because the supplied template does not register
     # a mouse-motion callback.
@@ -2655,11 +2565,9 @@ def specialKeyListener(key, x, y):
         input_pulses.pop(opposite[name], None)
         input_pulses[name] = 0.045  # Fine aim per tap; repeat events sustain the turn.
 
-
 def mouseListener(button, state, x, y):
     if button == GLUT_LEFT_BUTTON and state == GLUT_DOWN:
         fire_weapon()
-
 
 # --------------------------- Main display loop ---------------------------
 
@@ -2676,7 +2584,6 @@ def idle():
         update_game(step)
         dt -= step
     glutPostRedisplay()
-
 
 def showScreen():
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
@@ -2710,7 +2617,7 @@ def showScreen():
         if enemy["level"] == world["level"] and (enemy["health"] > 0 or enemy.get("death_time", 0) < 1.2):
             z = 60.0 if enemy["type"] == "demogorgon" else enemy["z"]
             actors.append((enemy["x"], enemy["y"], z, draw_creature, enemy))
-    for x, y, z, draw, actor in sorted(actors, key=lambda a: view_depth(*a[:3]), reverse=True):
+    for _, _, _, draw, actor in sorted(actors, key=lambda a: view_depth(*a[:3]), reverse=True):
         if actor is None:
             draw()
         else:
@@ -2728,7 +2635,6 @@ def showScreen():
 
     glutSwapBuffers()
 
-
 def main():
     global quadric
     glutInit()
@@ -2745,7 +2651,6 @@ def main():
     glutMouseFunc(mouseListener)
     glutIdleFunc(idle)
     glutMainLoop()
-
 
 if __name__ == "__main__":
     main()
