@@ -79,7 +79,7 @@ LEVEL_NAMES = {1: "FALLEN HAWKINS", 2: "THE UPSIDE DOWN", 3: "VECNA'S FINAL DOMA
 world = {"level": 1, "elapsed": None, "gateway": None, "switched": False,
          "grace": 0.0, "angle": 0.0, "visited": {1}, "domain_open": False,
          "encounter": False, "title_until": 3.5, "score": 0,
-         "kills": {1: 0, 2: 0, 3: 0}, "spawned": {1: 1, 2: 0},
+         "kills": {1: 0, 2: 0, 3: 0}, "spawned": {1: 2, 2: 0},
          "wave_timer": {1: 2.5, 2: 2.5}, "rewarded": set(), "supply_after": 0.0}
 # Ordinary travel gateways; the final escape gateway remains separate.
 gateways = [
@@ -110,15 +110,9 @@ message_until = time.time() + 5.0
 # One shared GLU quadric is created after the window is initialized.
 quadric = None
 
-enemies = [
-    {
-        "type": "demobat",
-        "level": 1,
-        "x": -55.0, "y": -70.0, "z": 145.0,
-        "health": 65.0, "max_health": 65.0,
-        "state": "PATROL", "attack_cooldown": 1.8,
-    },
-]
+enemies = [dict(type="demobat", level=1, x=x, y=y, z=z, health=65.0, max_health=65.0,
+                state="CHASE", attack_cooldown=1.4, seed=i * math.pi)
+           for i, (x, y, z) in enumerate(((-70.0, -70.0, 135.0), (70.0, -30.0, 145.0)))]
 
 boss = {
     "x": 0.0,
@@ -186,15 +180,9 @@ def reset_game():
     selected_weapon = "pistol"
     last_shot_time = 0.0
 
-    enemies = [
-        {
-            "type": "demobat",
-            "level": 1,
-            "x": -55.0, "y": -70.0, "z": 145.0,
-            "health": 65.0, "max_health": 65.0,
-            "state": "PATROL", "attack_cooldown": 1.8,
-        },
-    ]
+    enemies = [dict(type="demobat", level=1, x=x, y=y, z=z, health=65.0, max_health=65.0,
+                    state="CHASE", attack_cooldown=1.4, seed=i * math.pi)
+               for i, (x, y, z) in enumerate(((-70.0, -70.0, 135.0), (70.0, -30.0, 145.0)))]
 
     boss = {
         "x": 0.0,
@@ -224,7 +212,7 @@ def reset_game():
     world.update(level=1, elapsed=None, gateway=None, switched=False,
                  grace=0.0, angle=0.0, visited={1}, domain_open=False,
                  encounter=False, title_until=3.5, score=0,
-                 kills={1: 0, 2: 0, 3: 0}, spawned={1: 1, 2: 0},
+                 kills={1: 0, 2: 0, 3: 0}, spawned={1: 2, 2: 0},
                  wave_timer={1: 2.5, 2: 2.5}, rewarded=set(), supply_after=0.0)
     puzzle.update(steps=[2, 6, 5], angles=[90.0, 270.0, 225.0], selected=0,
                   mode=False, solved=False, unlock=0.0, door=0.0, bridge=0.0, view=None)
@@ -293,7 +281,7 @@ def get_vine_segments(vine):
     else:
         dx, dy = 0.0, -1.0
 
-    wave = math.sin(game_time * 2.8 + vine["x"] * 0.025) * 10.0
+    wave = math.sin(game_time * 2.8 + vine["x"] * 0.025) * (6 + vine["growth"] * 12)
     side_x, side_y = -dy, dx
     growth = vine["growth"]
     base = (vine["x"], vine["y"], 4.0)
@@ -318,10 +306,10 @@ def get_vine_segments(vine):
         joint[2] + 8.0,
     )
     return (
-        (base, joint, 10.0, 7.0),
-        (joint, bend, 7.0, 4.5),
-        (bend, tip, 4.5, 1.8),
-        (joint, branch, 4.0, 1.5),
+        (base, joint, 15.0, 10.0),
+        (joint, bend, 10.0, 7.0),
+        (bend, tip, 7.0, 3.0),
+        (joint, branch, 6.0, 2.5),
     )
 
 def request_vine_activation(duration):
@@ -504,20 +492,22 @@ def spawn_safe(enemy_type, elite=False):
                      if e["level"] == level and e["health"] > 0)]
     if not sites:
         return False
+    if level == 2:
+        side = -1 if world["spawned"][2] % 2 == 0 else 1
+        sites = [p for p in sites if p[0] * side > 0] or sites
+        sites = [p for p in sites if p[1] >= player["y"] + 80] or sites
     x, y = min(sites, key=lambda p: math.dist(p, (player["x"], player["y"])))
     if not spawn_enemy(enemy_type, x, y, 145):
         return False
-    enemies[-1].update(elite=elite and enemy_type == "demogorgon", home=(x, y, 145), seed=len(enemies) * 1.7,
-                       awake=enemy_type == "demogorgon")
+    enemies[-1].update(elite=elite and enemy_type == "demogorgon", seed=len(enemies) * 1.7,
+                       awake=True)
     if elite and enemy_type == "demogorgon":
-        enemies[-1].update(health=125.0, max_health=125.0)
+        enemies[-1].update(health=175.0, max_health=175.0)
     return True
 
 def update_waves(dt):
     level = world["level"]
     if level == 3 or puzzle["mode"]:
-        return
-    if level == 2 and player["y"] < -500 and world["spawned"][2] == 0:
         return
     living = sum(e["level"] == level and e["health"] > 0 for e in enemies)
     if living:
@@ -533,17 +523,18 @@ def update_waves(dt):
     limit = COMBAT_GOALS[level]
     if spawned >= limit:
         return
-    if level == 2 and player["y"] < (-500 if spawned < 2 else 300 if spawned < 4 else 850 if spawned < 6 else 1800):
+    if level == 2 and player["y"] < (-650, -450, -100, -100, 300, 600, 850, 850)[spawned]:
         return
     world["wave_timer"][level] = max(0, world["wave_timer"][level] - dt)
     if world["wave_timer"][level] > 0:
         return
-    for _ in range(min(2, limit - spawned)):
+    count = 2 if level == 1 or spawned in (2, 6) else 1
+    for _ in range(min(count, limit - spawned)):
         index = world["spawned"][level]
         kind = "demobat" if level == 1 else "demogorgon"
         if spawn_safe(kind, elite=level == 2 and index >= COMBAT_GOALS[2] - 2):
             world["spawned"][level] += 1
-    world["wave_timer"][level] = 3.5 if level == 2 else 2.5
+    world["wave_timer"][level] = 2.0 if level == 2 else 2.5
     set_message("Creatures approach. Keep space and aim at their bodies.", 2.5)
 
 def damage_enemy(enemy, damage):
@@ -1023,7 +1014,7 @@ def spawn_enemy(enemy_type, x, y, z=0.0):
         enemies.append({
             "type": "demogorgon", "x": x, "y": y, "z": 0.0,
             "level": world["level"],
-            "health": 100.0, "max_health": 100.0,
+            "health": 150.0, "max_health": 150.0,
             "state": "CHASE", "attack_cooldown": 1.0,
         })
     else:
@@ -1032,7 +1023,6 @@ def spawn_enemy(enemy_type, x, y, z=0.0):
             "level": world["level"],
             "health": 65.0, "max_health": 65.0,
             "state": "CHASE", "attack_cooldown": 1.8,
-            "patrol_timer": 1.2,
         })
     return True
 
@@ -1110,7 +1100,7 @@ def update_demogorgon(enemy, dt):
             velocity = [(b - a) / length * 185 for a, b in zip(mouth, aim)]
             psychic_projectiles.append(dict(x=mouth[0], y=mouth[1], z=mouth[2],
                 vx=velocity[0], vy=velocity[1], vz=velocity[2], damage=10, corruption=0, life=4, kind="venom"))
-            enemy["ranged_cooldown"] = 6.5
+            enemy["ranged_cooldown"] = 5.5 if world["level"] == 2 else 6.5
         return
     if 150 <= distance < 540 and enemy["ranged_cooldown"] == 0:
         mouth = demogorgon_mouth(enemy)
@@ -1126,12 +1116,12 @@ def update_demogorgon(enemy, dt):
     enemy["closing"] = distance > 230 or (enemy.get("closing", True) and distance > preferred + 0.001)
     if enemy["closing"]:
         enemy["state"] = "CHASE"
-        speed = 105 if enemy.get("elite") else 94
-        advance_ground(enemy, (player["x"], player["y"]), speed * (1.18 if world["level"] == 2 else 1), dt, stop=preferred)
+        speed = (140 if enemy.get("elite") else 125) if world["level"] == 2 else (105 if enemy.get("elite") else 94)
+        advance_ground(enemy, (player["x"], player["y"]), speed, dt, stop=preferred)
     elif distance <= 200 and enemy["attack_cooldown"] == 0:
         enemy.pop("detour", None)
         enemy.update(state="WINDUP", melee_timer=0.96, melee_hit=False,
-                     melee_target=(player["x"], player["y"]), attack_cooldown=3.8)
+                     melee_target=(player["x"], player["y"]), attack_cooldown=3.2 if world["level"] == 2 else 3.8)
         set_message("Demogorgon draws back its claws - move!", 0.8)
     else:
         enemy["state"] = "STALK"
@@ -1144,21 +1134,6 @@ def demogorgon_mouth(enemy):
             (135 * math.cos(tilt) - 36 * math.sin(tilt)) * scale)
 
 def update_demobat(enemy, dt):
-    if not enemy.get("awake", False):
-        enemy["patrol_timer"] = max(0, enemy.get("patrol_timer", 1.2) - dt)
-        if enemy["patrol_timer"] <= 0 or math.dist((enemy["x"], enemy["y"]), (player["x"], player["y"])) < 310 or enemy["health"] < enemy["max_health"]:
-            enemy["awake"] = True
-        else:
-            hx, hy, hz = enemy.setdefault("home", (enemy["x"], enemy["y"], enemy["z"]))
-            angle = game_time * 0.65 + enemy.get("seed", 0)
-            left, right, bottom, top = LEVEL_BOUNDS[world["level"]]
-            enemy.update(x=clamp(hx + math.sin(angle) * 22, left + 18, right - 18),
-                         y=clamp(hy + math.cos(angle) * 18, bottom + 18, top - 18),
-                         z=hz + math.sin(angle * 1.4) * 10, state="PATROL")
-            turn_toward(enemy, math.cos(angle), -math.sin(angle), dt)
-            enemy["wing_phase"] = enemy.get("wing_phase", 0) + dt * 9
-            return
-
     dx, dy = player["x"] - enemy["x"], player["y"] - enemy["y"]
     distance = math.hypot(dx, dy)
     preferred, minimum, reach = 150.0, 115.0, 165.0
@@ -1175,10 +1150,10 @@ def update_demobat(enemy, dt):
                 player["health"] = max(0, player["health"] - 7)
                 add_psychic_corruption(4)
                 set_message("Demobat strike! Keep moving and fire.", 1)
-            enemy.update(dive_timer=0.0, attack_cooldown=2.4)
+            enemy.update(dive_timer=0.0, attack_cooldown=1.8)
     elif distance > preferred + 0.01:
         enemy["state"] = "CHASE"
-        travel = min((44 if distance < 250 else 38) * dt, distance - preferred)
+        travel = min((62 if distance < 250 else 54) * dt, distance - preferred)
     elif enemy["attack_cooldown"] <= 0:
         enemy.update(state="ATTACK", dive_timer=0.8)
         set_message("The bat draws back to dive. Aim at its body.", 1)
@@ -1186,6 +1161,15 @@ def update_demobat(enemy, dt):
         enemy["state"] = "RECOVER"
     weave = math.sin(game_time * 1.2 + enemy.get("seed", 0)) * (20 if enemy["state"] == "RECOVER" else 10) * dt
     move_in_world(enemy, ux * travel - uy * weave, uy * travel + ux * weave, 18, enemy["z"] - 12)
+    for other in enemies:
+        if other is enemy or other["type"] != "demobat" or other["level"] != world["level"] or other["health"] <= 0:
+            continue
+        sx, sy = enemy["x"] - other["x"], enemy["y"] - other["y"]
+        gap = math.hypot(sx, sy)
+        if gap < 80:
+            sx, sy = (sx / gap, sy / gap) if gap > 0.001 else (-uy, ux)
+            shift = min(40 * dt, 80 - gap)
+            move_in_world(enemy, sx * shift, sy * shift, 18, enemy["z"] - 12)
     distance = math.hypot(enemy["x"] - player["x"], enemy["y"] - player["y"])
     if distance < minimum:
         away = ((enemy["x"] - player["x"]) / distance,
@@ -1920,22 +1904,29 @@ def draw_vines():
             color = (0.32, 0.22, 0.12)
             fall = vine["fall_timer"]
         elif vine["trapping"] or vine["forced_timer"] > 0.0:
-            color = (0.32, 0.055, 0.075)
+            color = (0.36, 0.075, 0.09)
         else:
-            color = (0.12, 0.085, 0.095)
+            color = (0.19 + vine["growth"] * 0.08, 0.075, 0.085)
 
-        color = (0.40, 0.13, 0.08) if vine["shake"] > 0 else color
+        color = (0.58, 0.25, 0.13) if vine["shake"] > 0 else color
+        highlight = (0.40 + 0.1 * math.sin(game_time * 10), 0.13, 0.12) if vine["trapping"] else (0.29, 0.11, 0.12)
         fall_x = math.sin(vine["fall_timer"] * 8.0) * 24.0 if vine["state"] == "falling" else 0.0
+        fall_x += math.sin(game_time * 55) * vine["shake"] * 12
         fall_z = -90.0 * fall if vine["state"] == "falling" else 0.0
+        size = max(0, 1 - fall / 1.4) if vine["state"] == "falling" else 1
         for start, end, radius, tip_radius in get_vine_segments(vine):
             draw_segment(
                 start[0] + fall_x, start[1], start[2] + fall_z,
                 end[0] + fall_x, end[1], end[2] + fall_z,
-                radius, color, tip_radius,
+                radius * size, color, tip_radius * size,
             )
+            if vine["state"] != "falling":
+                draw_segment(start[0] + fall_x, start[1], start[2] + radius * 0.8,
+                             end[0] + fall_x, end[1], end[2] + tip_radius * 0.8,
+                             radius * 0.18, highlight, tip_radius * 0.18)
         if vine["state"] != "falling":
             tip = get_vine_segments(vine)[2][1]
-            draw_sphere(tip[0], tip[1], tip[2], 7.0, color)
+            draw_sphere(tip[0] + fall_x, tip[1], tip[2], 9.0, highlight)
 
 def draw_rift_anchors():
     if world["level"] != 3 or not boss_defeated:
@@ -2384,19 +2375,19 @@ def navigation_target():
             e = min(living, key=lambda e: math.dist((e["x"], e["y"]), (player["x"], player["y"])))
             return "Demogorgon", (e["x"], e["y"])
         if world["kills"][2] < 2:
-            return "Southern encounter", (0, -460)
+            return "Southern encounter", (0, -420)
         if world["kills"][2] < 4:
-            return "Wasteland crossing", (0, 360)
+            return "Wasteland crossing", (0, -60)
         if world["kills"][2] < 6:
-            return "Lock approach", (0, 880)
+            return "Corrupted trail", (0, 640)
+        if world["kills"][2] < 8:
+            return "Lock approach", (0, 900)
         if not puzzle["solved"]:
             return "HNL mechanical lock", (0, PUZZLE_POS[1] - 150)
         if player["y"] < LAB_DOOR - 70:
             return "Path around lock", (-150, LAB_DOOR - 70)
         if player["y"] < BRIDGE_END + 35:
             return "Laboratory bridge", (0, BRIDGE_END + 50)
-        if not combat_complete(2):
-            return "Northern encounter", (0, 1850)
         if world["domain_open"]:
             return "Northern tear", gateways[1]["positions"][2]
     if level == 3 and boss_defeated:
@@ -2481,11 +2472,11 @@ def draw_hud():
                             "Follow the pale trail across the wasteland.",
                             "Defeat Vecna, break the anchors, and escape.")[level - 1])
     if level == 1:
-        objective = "Defeat five slow-moving Demobats." if not combat_complete(1) else "Approach the northern tear and press E."
+        objective = "Defeat five Demobats. Keep moving and aim at their bodies." if not combat_complete(1) else "Approach the northern tear and press E."
     elif level == 2:
         objective = ("Clear eight Demogorgons; restore the laboratory bridge." if not puzzle["solved"] else
                      "The bridge is extending. Wait before crossing." if puzzle["bridge"] < 1 else
-                     "Cross north and clear the remaining Demogorgons." if not combat_complete(2) else
+                     "Clear the Demogorgons on the route to the lock." if not combat_complete(2) else
                      "Enter the northern tear." if world["domain_open"] else "Confront Vecna beyond the bridge.")
     else:
         objective = ("Reach the escape rift and press E." if collapse["active"] else
