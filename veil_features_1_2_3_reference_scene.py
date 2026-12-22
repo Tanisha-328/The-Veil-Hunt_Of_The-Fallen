@@ -44,7 +44,7 @@ player = {
 weapons = {
     "pistol": {
         "name": "Pistol",
-        "ammo": 12,
+        "ammo": 15,
         "capacity": 12,
         "reserve": 48,
         "damage": 25.0,
