@@ -36,17 +36,21 @@ If `glutInit` is unavailable, install the **same architecture** freeglut runtime
 
 Movement and aiming use GLUT press/repeat events. Mouse movement does not aim. Repeated fire inputs obey the weapon's firing delay. The HUD shows puzzle controls during interaction, Q during possession, and teaches F when mouth projectiles first become relevant.
 
-## Progression
+## How to Play
+
+Use WASD to move and the arrow keys to place the crosshair on a target. Click or press Space to shoot, switch between pistol and flare gun with 1/2, and press R when ammunition runs low. The ammunition display is **loaded/reserve**; reloading transfers reserve rounds into the selected weapon.
 
 1. **Survive / Fallen Hawkins:** defeat five Demobats in controlled waves along the low abandoned storefronts. Bats approach even if you remain near the start, dive, retreat and circle briefly between attacks. Aim at their central bodies. Once the tear opens, follow the abandoned street north and press E nearby.
-2. **Break Through / The Upside Down:** cross a spacious black-and-crimson wilderness, restore the laboratory bridge mechanism, and reach the northern passage. Follow the pale trail and HUD bearing. Eight threats appear as you advance: seven faster Demogorgons and one Demobat. Demogorgons approach to a readable combat distance, telegraph short claw lunges, and back away after striking. Sidestep a lunge or shoot during recovery. Dodge, interrupt or shield their mouth bolts. Sparse living vines guard selected encounters.
+2. **Break Through / The Upside Down:** follow the pale trail and HUD bearing through a black-and-crimson wasteland. Its actual playable bounds are **x -1000 to 1000, y -900 to 2450**, about 2.6 times the previous area, expanded in every direction. Clear **six Demogorgons, one ordinary encounter at a time**: two in the south, two at the crossing, and two north of the bridge. **No Demobats appear in Level 2**, including boss summons. Demogorgons pursue faster than bats, hold a readable combat distance, telegraph short claw lunges, and recover afterward. Sidestep lunges and dodge, interrupt or shield their mouth bolts. Restore the laboratory lock and bridge, then confront Vecna and force him to retreat. The northern tear is at (0, 2200).
 3. **Escape / Vecna's Final Domain:** after clearing Level 2, solving the lock, and forcing Vecna to retreat, cross the northern tear. Vecna advances, casts psychic attacks, uses close strikes, changes phases, and summons at most two living creatures at a time. Fire during vulnerability windows. Defeating him reveals **three rift anchors** and restores ammunition. Shoot their crimson cores, then reach the separate blue-grey escape rift and press **E within 45 seconds**. Only escaping awards victory; a closed rift means game over.
 
 Waves and first visits to dimensions provide modest health/ammunition recovery. Marked supply crates replenish low pistol ammunition and a little health, with a 20-second cooldown. The flare gun is particularly effective against bats and living vines. The ending's escape rift is inside Level 3's movement bounds, separate from ordinary travel gateways.
 
+**Practical tips:** track bat bodies during their slow approach or recovery; their short dives stop clear of the camera. Reload between encounters, strafe instead of standing through a claw windup, and deploy F before a bolt reaches you. Use the HUD bearing if you leave the trail; blue-grey crystals restore shield energy. Health reaching zero or missing the collapse deadline loses the game. Escape through the final rift to win; **R after either ending restarts the entire game**.
+
 ## Mechanical lock
 
-The lock is directly before the laboratory's sliding door, in the forecourt at **(0, 850)**. The HUD leads to its approach; press E when the interaction prompt appears. Inspection is available before combat is complete. A fixed view frames all three rings, pauses combat, and preserves the player's position and aiming direction.
+The lock is directly before the laboratory's sliding door, in the forecourt at **(0, 1170)**. The HUD leads to its approach; press E when the interaction prompt appears. Inspection is available before combat is complete. A fixed view frames all three rings, pauses combat, and preserves the player's position and aiming direction.
 
 Use J/L to rotate and K to select. The brass outline highlights the selected ring; pale markers and an **OK** label confirm each completed alignment. A central hub connects the three rings. The clue is visible immediately: **"North faces home. The reflection points South. Escape lies East."**
 
@@ -75,7 +79,7 @@ Five living vines are shared across Levels 2 and 3. They grow toward approaching
 
 Rift anchors become damageable only after the final boss dies. Each takes four pistol hits or two flare hits. The third anchor starts the collapse, falling fragments and shrinking escape rift. Follow the HUD bearing south to the rift at **(0, -245)** and press E nearby. Restart resets every enemy, puzzle, crystal, vine, possession state, anchor and ending timer.
 
-Scores: Demobat 150, Demogorgon 100, puzzle 300, vine 50, final Vecna defeat 1,000, each anchor 200, escape 500. The required path totals **4,000**, plus destroyed vines and optional summoned enemies.
+Scores: Demobat 150, Demogorgon 100, puzzle 300, vine 50, final Vecna defeat 1,000, each anchor 200, escape 500. The required path totals **3,750**, plus destroyed vines and optional summoned enemies.
 
 ## Scope and graphics restrictions
 
