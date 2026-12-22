@@ -69,6 +69,7 @@ weapons = {
 }
 selected_weapon = "pistol"
 last_shot_time = 0.0
+shot_effects = []
 last_update_time = time.perf_counter()
 game_time = 0.0
 # GLUT press/repeat events renew short leases; no key-release callbacks needed.
@@ -179,6 +180,7 @@ def reset_game():
     weapons["flare"].update({"ammo": 3, "capacity": 3, "reserve": 12})
     selected_weapon = "pistol"
     last_shot_time = 0.0
+    shot_effects.clear()
 
     enemies = [dict(type="demobat", level=1, x=x, y=y, z=z, health=65.0, max_health=65.0,
                     state="CHASE", attack_cooldown=1.4, seed=i * math.pi)
@@ -947,6 +949,20 @@ def fire_weapon():
                 if hit is not None and hit < nearest_distance:
                     nearest_distance, nearest_target = hit, ("vine", vine)
 
+    yaw, pitch = math.radians(player["yaw"]), math.radians(player["pitch"])
+    right = (math.cos(yaw), -math.sin(yaw), 0)
+    up = (-math.sin(yaw) * math.sin(pitch), -math.cos(yaw) * math.sin(pitch), math.cos(pitch))
+    reach = 66 if selected_weapon == "pistol" else 68
+    muzzle = tuple(a + d * reach + r * 15 - u * 12 for a, d, r, u in zip(origin, direction, right, up))
+    endpoint = tuple(a + d * nearest_distance for a, d in zip(origin, direction))
+    # Converge from the rendered barrel onto the existing camera-ray hit point.
+    travel = 0 if nearest_distance <= reach else clamp(
+        math.dist(muzzle, endpoint) / (1800 if selected_weapon == "pistol" else 1200),
+        0.06 if selected_weapon == "pistol" else 0.1, 0.4)
+    shot_effects.append(dict(start=muzzle, end=endpoint, weapon=selected_weapon, age=0.0,
+                             travel=travel, level=world["level"],
+                             impact=nearest_distance > 8 and (nearest_target is not None or nearest_distance < 750)))
+
     if nearest_target is None:
         set_message(f"{weapon['name']} fired. No target hit.", 1.0)
         return
@@ -1365,6 +1381,10 @@ def update_psychic_projectiles(dt):
 
 def update_game(dt):
     global game_over
+    for shot in shot_effects:
+        shot["age"] += dt
+    shot_effects[:] = [s for s in shot_effects if s["age"] < s["travel"] + 0.12
+                      and s["level"] == world["level"] and world["elapsed"] is None and not puzzle["mode"]]
     update_shield(dt)
     if boss_defeated:
         boss["defeat_time"] = min(3.0, boss.get("defeat_time", 0.0) + dt)
@@ -2285,6 +2305,26 @@ def draw_psychic_projectiles():
         dx, dy, dz = get_aim_direction()
         draw_sphere(x - dx * 7, y - dy * 7, z - dz * 7, 4, (1.0, 0.65, 0.52))
 
+def draw_shot_effects():
+    for shot in shot_effects:
+        if shot["level"] != world["level"]:
+            continue
+        flare = shot["weapon"] == "flare"
+        color = (0.95, 0.055, 0.10) if flare else (0.95, 0.80, 0.50)
+        start, end = shot["start"], shot["end"]
+        if shot["age"] < shot["travel"]:
+            length = math.dist(start, end)
+            head = clamp(shot["age"] / shot["travel"], 0, 1)
+            tail = max(0, head - (30 if flare else 22) / max(1, length))
+            front = tuple(a + (b - a) * head for a, b in zip(start, end))
+            back = tuple(a + (b - a) * tail for a, b in zip(start, end))
+            draw_segment(*back, *front, 1.6 if flare else 0.65, color, 0.2)
+            draw_sphere(*front, min(3.2 if flare else 1.1, length * (1 - head)), color)
+        elif shot["impact"]:
+            fade = clamp(1 - (shot["age"] - shot["travel"]) / 0.12, 0, 1)
+            draw_sphere(*end, (5 if flare else 2.5) * fade,
+                        (0.65, 0.08, 0.10) if flare else (0.55, 0.42, 0.30))
+
 def draw_first_person_weapon():
     # Place the weapon in front of the camera using the camera's basis vectors.
     dx, dy, dz = get_aim_direction()
@@ -2341,6 +2381,12 @@ def draw_first_person_weapon():
         gluCylinder(quadric, 6, 5, 18, 10, 2)
         glPopMatrix()
 
+    if shot_effects and shot_effects[-1]["weapon"] == selected_weapon:
+        flare = selected_weapon == "flare"
+        if shot_effects[-1]["age"] < (0.09 if flare else 0.06):
+            draw_sphere(0, 34 if flare else 32, 0, 5 if flare else 3,
+                        (0.95, 0.10, 0.14) if flare else (1.0, 0.65, 0.22))
+            draw_sphere(0, 34 if flare else 32, 0, 2 if flare else 1.2, (1.0, 0.80, 0.55))
     glPopMatrix()
 
 # --------------------------- Camera ---------------------------
@@ -2629,6 +2675,7 @@ def showScreen():
     draw_possession_debris()
     if possession["view"] > 0.1:
         draw_possessed_player()
+    draw_shot_effects()
     draw_shield()
     if not puzzle["mode"] and possession["view"] <= 0.1:
         draw_first_person_weapon()
