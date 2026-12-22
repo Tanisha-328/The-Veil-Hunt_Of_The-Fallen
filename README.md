@@ -34,13 +34,13 @@ If `glutInit` is unavailable, install the **same architecture** freeglut runtime
 | Q | Resist possession; eight presses release the player |
 | Window close / Alt+F4 | Exit |
 
-Movement and aiming use GLUT press/repeat events. Mouse movement does not aim. Repeated fire inputs obey the weapon's firing delay.
+Movement and aiming use GLUT press/repeat events. Mouse movement does not aim. Repeated fire inputs obey the weapon's firing delay. The HUD shows puzzle controls during interaction, Q during possession, and teaches F when mouth projectiles first become relevant.
 
 ## Progression
 
-1. **Fallen Hawkins:** defeat five Demobats in controlled waves. Aim at their bodies during approaches and brief recovery pauses. Once the tear opens, follow the abandoned street north and press E nearby.
-2. **The Upside Down:** cross a spacious black-and-crimson wilderness, the laboratory lock/bridge, and the northern passage. Follow the pale trail and HUD direction/distance cue. Eight combat threats appear as you advance: seven faster Demogorgons and one Demobat. Demogorgons telegraph mouth bolts; dodge, interrupt the windup by shooting, or shield them. Sparse living vines guard selected encounters.
-3. **Vecna's Final Domain:** after clearing Level 2, solving the lock, and forcing Vecna to retreat, cross the northern tear. Vecna advances, casts psychic attacks, uses close strikes, changes phases, and summons at most two living creatures at a time. Fire during vulnerability windows. Defeating him reveals **three rift anchors** and restores ammunition. Shoot their crimson cores, then reach the separate blue-grey escape rift and press **E within 45 seconds**. Only escaping awards victory; a closed rift means game over.
+1. **Survive / Fallen Hawkins:** defeat five Demobats in controlled waves along the low abandoned storefronts. Bats approach even if you remain near the start, dive, retreat and circle briefly between attacks. Aim at their central bodies. Once the tear opens, follow the abandoned street north and press E nearby.
+2. **Break Through / The Upside Down:** cross a spacious black-and-crimson wilderness, restore the laboratory bridge mechanism, and reach the northern passage. Follow the pale trail and HUD bearing. Eight threats appear as you advance: seven faster Demogorgons and one Demobat. Demogorgons approach to a readable combat distance, telegraph short claw lunges, and back away after striking. Sidestep a lunge or shoot during recovery. Dodge, interrupt or shield their mouth bolts. Sparse living vines guard selected encounters.
+3. **Escape / Vecna's Final Domain:** after clearing Level 2, solving the lock, and forcing Vecna to retreat, cross the northern tear. Vecna advances, casts psychic attacks, uses close strikes, changes phases, and summons at most two living creatures at a time. Fire during vulnerability windows. Defeating him reveals **three rift anchors** and restores ammunition. Shoot their crimson cores, then reach the separate blue-grey escape rift and press **E within 45 seconds**. Only escaping awards victory; a closed rift means game over.
 
 Waves and first visits to dimensions provide modest health/ammunition recovery. Marked supply crates replenish low pistol ammunition and a little health, with a 20-second cooldown. The flare gun is particularly effective against bats and living vines. The ending's escape rift is inside Level 3's movement bounds, separate from ordinary travel gateways.
 
@@ -48,7 +48,7 @@ Waves and first visits to dimensions provide modest health/ammunition recovery. 
 
 The lock is directly before the laboratory's sliding door, in the forecourt at **(0, 850)**. The HUD leads to its approach; press E when the interaction prompt appears. Inspection is available before combat is complete. A fixed view frames all three rings, pauses combat, and preserves the player's position and aiming direction.
 
-Use J/L to rotate and K to select. Cardinal labels and the alignment count show progress. The archive clue appears after a brief inspection: copy Hawkins' record while reversing the middle direction in the mirror world.
+Use J/L to rotate and K to select. The brass outline highlights the selected ring; pale markers and an **OK** label confirm each completed alignment. A central hub connects the three rings. The clue is visible immediately: **"North faces home. The reflection points South. Escape lies East."**
 
 <details>
 <summary>Puzzle solution</summary>

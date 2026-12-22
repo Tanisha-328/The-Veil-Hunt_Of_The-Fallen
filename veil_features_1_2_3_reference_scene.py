@@ -34,9 +34,9 @@ POSSESSION_THRESHOLD, POSSESSION_RESIST_PRESSES = 100.0, 8
 COLLAPSE_DURATION = 45.0
 ESCAPE_GATEWAY = (0.0, -245.0, 0.0)
 SUPPLY_POS = {1: (-140, -350), 2: (-150, 650), 3: (-180, -160)}
-TOWN_BUILDINGS = ((-255, -135, 104, 120, 88, (0.12, 0.125, 0.14)),
-                  (255, -65, 106, 115, 98, (0.105, 0.12, 0.14)),
-                  (-250, 235, 108, 100, 105, (0.10, 0.11, 0.13)))
+TOWN_BUILDINGS = ((-255, -135, 86, 102, 72, (0.12, 0.125, 0.14)),
+                  (255, -65, 88, 98, 78, (0.105, 0.12, 0.14)),
+                  (-250, 235, 90, 86, 84, (0.10, 0.11, 0.13)))
 
 # The template uses Z as the vertical axis.
 player = {
@@ -97,7 +97,7 @@ PUZZLE_POS = (0.0, 850.0)
 PUZZLE_SOLUTION = (0, 4, 2)  # N, mirrored N (S), E; eight 45-degree detents.
 puzzle = {"steps": [2, 6, 5], "angles": [90.0, 270.0, 225.0], "selected": 0,
           "mode": False, "solved": False, "unlock": 0.0, "door": 0.0, "bridge": 0.0,
-          "view": None, "inspect_time": 0.0}
+          "view": None}
 SHIELD_RADIUS = 72.0
 shield = {"durability": 100.0, "active": False, "spread": 0.0, "angle": 0.0,
           "impact": 0.0, "hit_angle": 0.0, "break_time": 0.0, "origin": (0, 0, 58),
@@ -235,7 +235,7 @@ def reset_game():
                  kills={1: 0, 2: 0, 3: 0}, spawned={1: 1, 2: 0},
                  wave_timer={1: 2.5, 2: 2.5}, rewarded=set(), supply_after=0.0)
     puzzle.update(steps=[2, 6, 5], angles=[90.0, 270.0, 225.0], selected=0,
-                  mode=False, solved=False, unlock=0.0, door=0.0, bridge=0.0, view=None, inspect_time=0.0)
+                  mode=False, solved=False, unlock=0.0, door=0.0, bridge=0.0, view=None)
     shield.update(durability=100.0, active=False, spread=0.0, angle=0.0,
                   impact=0.0, hit_angle=0.0, break_time=0.0, origin=(0, 0, 58),
                   toggle_after=0.0, taught=False, hint_until=0.0)
@@ -577,8 +577,6 @@ def damage_enemy(enemy, damage):
 
 
 def update_puzzle(dt):
-    if puzzle["mode"]:
-        puzzle["inspect_time"] += dt
     for i in range(3):
         target = puzzle["steps"][i] * 45
         delta = (target - puzzle["angles"][i] + 180) % 360 - 180
@@ -726,7 +724,7 @@ def handle_interaction():
         if puzzle["solved"]:
             set_message("The ring lock is already open.")
         else:
-            puzzle.update(mode=True, view=(player["yaw"], player["pitch"]), inspect_time=0.0)
+            puzzle.update(mode=True, view=(player["yaw"], player["pitch"]))
             input_pulses.clear()
         return True
     gate = nearby_gateway()
@@ -835,6 +833,9 @@ def update_player(dt):
     if not possession["active"] and not is_player_trapped_by_vines():
         old_x, old_y = player["x"], player["y"]
         move_in_world(player, dx * PLAYER_SPEED * dt, dy * PLAYER_SPEED * dt)
+        if any(e["level"] == world["level"] and e["health"] > 0 and e["type"] == "demogorgon"
+               and math.dist((player["x"], player["y"]), (e["x"], e["y"])) < 100 for e in enemies):
+            player["x"], player["y"] = old_x, old_y
         if vine_blocks_position(player["x"], player["y"]) and not vine_blocks_position(old_x, old_y):
             player["x"], player["y"] = old_x, old_y
 
@@ -1083,47 +1084,77 @@ def advance_ground(actor, target, speed, dt, stop=0, radius=22):
 
 
 def update_demogorgon(enemy, dt):
-    dx = player["x"] - enemy["x"]
-    dy = player["y"] - enemy["y"]
-    distance = math.sqrt(dx * dx + dy * dy)
-    enemy["attack_cooldown"] = max(0.0, enemy["attack_cooldown"] - dt)
-    turn_toward(enemy, dx, dy, dt)
-    enemy["lunge"] = max(0.0, enemy.get("lunge", 0.0) - dt)
+    dx, dy = player["x"] - enemy["x"], player["y"] - enemy["y"]
+    distance = math.hypot(dx, dy)
+    preferred = 185.0
+    enemy["attack_cooldown"] = max(0, enemy["attack_cooldown"] - dt)
     enemy["ranged_cooldown"] = max(0, enemy.get("ranged_cooldown", 2.4 + abs(enemy["x"]) % 3) - dt)
+    enemy["lunge"] = max(0, enemy.get("lunge", 0) - dt)
+    turn_toward(enemy, dx, dy, dt)
+    if distance < 105:
+        away = (-dx / distance, -dy / distance) if distance > 0.001 else (0, 1)
+        move_in_world(enemy, away[0] * (105 - distance), away[1] * (105 - distance), 22)
+        distance = math.dist((enemy["x"], enemy["y"]), (player["x"], player["y"]))
+    if enemy.get("melee_timer", 0) > 0:
+        enemy["melee_timer"] = max(0, enemy["melee_timer"] - dt)
+        enemy["state"] = "WINDUP" if enemy["melee_timer"] > 0.48 else "ATTACK"
+        if 0.22 < enemy["melee_timer"] <= 0.48 and distance > 115:
+            advance_ground(enemy, enemy["melee_target"], 270, dt, stop=115)
+            enemy["lunge"] = 0.36
+        if enemy["melee_timer"] <= 0.22 and not enemy.get("melee_hit", False):
+            enemy["melee_hit"] = True
+            distance = math.dist((enemy["x"], enemy["y"]), (player["x"], player["y"]))
+            direction = ((player["x"] - enemy["x"]) / max(distance, 0.001),
+                         (player["y"] - enemy["y"]) / max(distance, 0.001), 0)
+            obstructed = any((hit := ray_barrier_hit((enemy["x"], enemy["y"], 58), direction, box))
+                             is not None and hit < distance for box in collision_boxes())
+            if distance < 138 and not obstructed:
+                player["health"] = max(0, player["health"] - (12 if enemy.get("elite") else 9))
+                set_message("Demogorgon claw strike!", 0.8)
+        if enemy["melee_timer"] == 0:
+            enemy["recovery"] = 0.75
+        return
+    enemy["recovery"] = max(0, enemy.get("recovery", 0) - dt)
+    if enemy["recovery"] > 0 or distance < 150:
+        enemy["state"] = "RECOVER"
+        if distance < preferred:
+            target = (enemy["x"] - dx, enemy["y"] - dy)
+            advance_ground(enemy, target, 120, dt, stop=max(0, distance * 2 - preferred))
+            turn_toward(enemy, dx, dy, dt)
+        return
     if enemy.get("spit_timer", 0) > 0:
         enemy["state"] = "WINDUP"
         enemy["spit_timer"] = max(0, enemy["spit_timer"] - dt)
         if enemy["spit_timer"] == 0:
-            mouth = demogorgon_mouth(enemy)
-            aim = enemy["spit_target"]
+            mouth, aim = demogorgon_mouth(enemy), enemy["spit_target"]
             length = max(1, math.dist(mouth, aim))
             velocity = [(b - a) / length * 185 for a, b in zip(mouth, aim)]
             psychic_projectiles.append(dict(x=mouth[0], y=mouth[1], z=mouth[2],
                 vx=velocity[0], vy=velocity[1], vz=velocity[2], damage=10, corruption=0, life=4, kind="venom"))
             enemy["ranged_cooldown"] = 5.5
         return
-    if 180 < distance < 540 and enemy["ranged_cooldown"] == 0:
+    if 150 <= distance < 540 and enemy["ranged_cooldown"] == 0:
         mouth = demogorgon_mouth(enemy)
         target = (player["x"], player["y"], player["z"])
         length = math.dist(mouth, target)
         direction = tuple((b - a) / length for a, b in zip(mouth, target))
         if not any((hit := ray_barrier_hit(mouth, direction, box)) is not None and hit < length for box in collision_boxes()):
             enemy.update(spit_timer=0.65, spit_target=target, state="WINDUP")
-            set_message("Demogorgon mouth charging - dodge or press F!", 1.0)
+            if not shield["taught"]:
+                shield.update(taught=True, hint_until=game_time + 9)
+            set_message("Mouth charging - dodge, interrupt, or shield.", 1.0)
             return
-
-    if distance > 58.000001:
+    enemy["closing"] = distance > 230 or (enemy.get("closing", True) and distance > preferred + 0.001)
+    if enemy["closing"]:
         enemy["state"] = "CHASE"
-        if distance > 0:
-            advance_ground(enemy, (player["x"], player["y"]),
-                           (118 if enemy.get("elite") else 105) + (15 if distance < 140 else 0), dt, stop=58)
+        advance_ground(enemy, (player["x"], player["y"]), 125 if enemy.get("elite") else 112, dt, stop=preferred)
+    elif distance <= 200 and enemy["attack_cooldown"] == 0:
+        enemy.pop("detour", None)
+        enemy.update(state="WINDUP", melee_timer=0.96, melee_hit=False,
+                     melee_target=(player["x"], player["y"]), attack_cooldown=3.1)
+        set_message("Demogorgon draws back its claws - move!", 0.8)
     else:
-        enemy["state"] = "ATTACK"
-        if enemy["attack_cooldown"] <= 0.0:
-            player["health"] = max(0.0, player["health"] - (12 if enemy.get("elite") else 9))
-            enemy["attack_cooldown"] = 1.25
-            enemy["lunge"] = 0.42
-            set_message("Demogorgon melee attack!", 0.8)
+        enemy["state"] = "STALK"
 
 
 def demogorgon_mouth(enemy):
@@ -1170,7 +1201,7 @@ def update_demobat(enemy, dt):
             enemy["x"] -= (dx / distance) * speed * dt
             enemy["y"] -= (dy / distance) * speed * dt
             enemy["z"] -= (dz / distance) * speed * dt
-    elif distance > 72.0:
+    elif distance > (125.0 if enemy["attack_cooldown"] > 0 else 72.0):
         enemy["state"] = "CHASE"
         if distance > 0:
             # Keep CHASE/ATTACK/RETREAT AI; accelerate the close approach into a dive.
@@ -1188,6 +1219,9 @@ def update_demobat(enemy, dt):
             set_message("Demobat strikes, then retreats!", 1.0)
     else:
         enemy["state"] = "RECOVER"
+        if distance > 0:
+            enemy["x"] -= dy / distance * 18 * dt
+            enemy["y"] += dx / distance * 18 * dt
 
     if retreating:
         enemy["z"] += 38.0 * dt
@@ -1227,8 +1261,7 @@ def update_enemies(dt):
             update_demobat(enemy, dt)
             continue
         if not enemy.get("awake", False):
-            calm = world["level"] == 1 and player["y"] <= -235 and enemy["health"] == enemy["max_health"]
-            if calm or math.dist((player["x"], player["y"]), (enemy["x"], enemy["y"])) > 280:
+            if math.dist((player["x"], player["y"]), (enemy["x"], enemy["y"])) > 650:
                 continue
             enemy["awake"] = True
         update_demogorgon(enemy, dt)
@@ -1629,6 +1662,7 @@ def draw_puzzle():
     draw_box(x, y + 5, 126, 132, 15, 122, (0.045, 0.052, 0.065))
     for i, radius in enumerate((52, 36, 21)):
         selected = puzzle["mode"] and i == puzzle["selected"]
+        aligned = abs((puzzle["angles"][i] - PUZZLE_SOLUTION[i] * 45 + 180) % 360 - 180) < 0.5
         color = (0.49, 0.39, 0.30) if selected else (0.23 + i * 0.025, 0.24, 0.26)
         glPushMatrix()
         glTranslatef(x, y - 6 - i * 3, 125)
@@ -1637,29 +1671,21 @@ def draw_puzzle():
             a, b = j * math.tau / 12, (j + 1) * math.tau / 12
             draw_segment(math.sin(a) * radius, 0, math.cos(a) * radius,
                          math.sin(b) * radius, 0, math.cos(b) * radius, 3.5, color, 3.5)
-        draw_box(0, -4, radius, 10, 7, 12, (0.66, 0.49, 0.32) if selected else (0.39, 0.15, 0.16))
+        draw_box(0, -4, radius, 10, 7, 12, (0.62, 0.60, 0.48) if aligned else
+                 (0.66, 0.49, 0.32) if selected else (0.39, 0.15, 0.16))
         glPopMatrix()
+    draw_sphere(x, y - 21, 125, 5, (0.56, 0.51, 0.37) if puzzle["solved"] else (0.24, 0.25, 0.27))
     if not puzzle["mode"]:
         for dx, dz, label in ((-3, 186, "N"), (61, 125, "E"), (-3, 61, "S"), (-69, 125, "W")):
             draw_world_label(x + dx, y - 22, dz, label)
         draw_world_label(x - 42, y - 24, 201, "HNL MECHANICAL LOCK")
 
 def draw_world_obstacles():
-    corrupted = world["level"] != 1
-    for x, y, sx, sy, height in WORLD_BLOCKERS.get(world["level"], ()):
-        if world["level"] == 1 and height > 75:
+    for x, y, sx, sy, height in WORLD_BLOCKERS[1]:
+        if height > 60:
             continue
-        if world["level"] == 2 and (height >= 120 or (x, y) == PUZZLE_POS):
-            continue
-        color = (0.10, 0.036, 0.05) if corrupted else (0.15, 0.16, 0.17)
-        draw_box(x, y, height / 2, sx, sy, height, color)
-        if corrupted:
-            for side in (-1, 1):
-                draw_segment(x + side * sx * 0.45, y - sy / 2 - 2, 5,
-                             x + side * sx * 0.15, y - sy / 2 - 2, height,
-                             6, (0.19, 0.05, 0.065), 2)
-        else:
-            draw_box(x, y - sy / 2 - 1, height * 0.7, sx * 0.85, 2, 8, (0.22, 0.20, 0.17))
+        draw_box(x, y, height / 2, sx, sy, height, (0.15, 0.16, 0.17))
+        draw_box(x, y - sy / 2 - 1, height * 0.7, sx * 0.85, 2, 8, (0.22, 0.20, 0.17))
 
 def draw_sky_backdrop():
     """A cold storm ceiling with one distant, slowly breathing crimson fracture."""
@@ -1676,8 +1702,6 @@ def draw_sky_backdrop():
     for x, y in ((-1050, -1050), (1050, -1050), (1050, north), (-1050, north)):
         glVertex3f(x, y, 1400)
     glEnd()
-    for x, z, width in ((-420, 570, 350), (400, 650, 420), (-90, 820, 300)):
-        draw_ellipsoid(x, north - 40, z, width, 16, 90, (0.035, 0.03, 0.045))
     if world["level"] == 1:
         return
     fracture = ((25, 300), (60, 420), (35, 535), (90, 650), (70, 755))
@@ -1738,7 +1762,7 @@ def draw_abandoned_bus():
     """The stranded bus anchors the west side without narrowing the road."""
     glPushMatrix()
     glTranslatef(-275, 35, 0)
-    glScalef(0.65, 0.65, 0.65)
+    glScalef(0.56, 0.56, 0.56)
     glRotatef(-5, 0, 0, 1)
     body, glass, root = (0.075, 0.09, 0.105), (0.022, 0.033, 0.045), (0.09, 0.04, 0.055)
     draw_box(0, 0, 73, 130, 245, 116, body)
@@ -1790,12 +1814,8 @@ def draw_street_lamp(x, y, height=230.0):
              (0.30 * pulse, 0.38 * pulse, 0.44 * pulse))
 
 
-
-
-
-
 def draw_lab_remnants():
-    draw_ruined_building(265, 190, 110, 110, 95, (0.13, 0.14, 0.155))
+    draw_ruined_building(265, 190, 92, 92, 78, (0.13, 0.14, 0.155))
     metal = (0.12, 0.14, 0.16)
     for x in (235, 280):
         draw_box(x, 105, 20, 22, 24, 40, metal)
@@ -1803,8 +1823,8 @@ def draw_lab_remnants():
     for y in (80, 205):
         draw_segment(220, y, 0, 220, y + 45, 50, 2.5, metal, 2)
         draw_segment(220, y + 45, 0, 220, y + 90, 42, 2, metal, 1)
-    draw_box(265, 131, 70, 55, 3, 13, (0.19, 0.20, 0.21))
-    draw_world_label(250, 128, 72, "HNL")
+    draw_box(265, 141, 61, 55, 3, 13, (0.19, 0.20, 0.21))
+    draw_world_label(250, 138, 63, "HNL")
 
 
 def draw_street_debris():
@@ -2112,9 +2132,10 @@ def draw_jointed_limb(root, joint, tip, radius, color):
 
 def draw_demogorgon(enemy):
     stride = enemy.get("stride", 0.0)
-    gait = math.sin(stride) if enemy.get("awake", False) and enemy["state"] == "CHASE" else 0
+    gait = math.sin(stride) if enemy.get("awake", False) and enemy["state"] in ("CHASE", "RECOVER") else 0
     lunge = math.sin(clamp(enemy.get("lunge", 0) / 0.42, 0, 1) * math.pi)
     charging = enemy.get("spit_timer", 0) > 0
+    anticipation = clamp((0.96 - enemy.get("melee_timer", 0)) / 0.48, 0, 1) if enemy.get("melee_timer", 0) > 0.48 else 0
     skin, muscle = (0.23, 0.215, 0.20), (0.28, 0.255, 0.23)
     dark = (0.025, 0.018, 0.023)
     glPushMatrix()
@@ -2137,7 +2158,7 @@ def draw_demogorgon(enemy):
     draw_ellipsoid(0, 5, 110, 28, 18, 14, skin, True)
     for side in (-1, 1):
         swing = side * gait
-        hand = (side * 43, -16 + swing * 19 - lunge * 28, 44 + lunge * 24)
+        hand = (side * 43, -16 + swing * 19 - lunge * 28 + anticipation * 14, 44 + lunge * 24 + anticipation * 18)
         draw_jointed_limb((side * 25, 0, 109),
                           (side * 38, -2 + swing * 11, 78 + lunge * 10), hand, 9, skin)
         for finger in (-1, 0, 1):
@@ -2180,20 +2201,20 @@ def draw_demogorgon(enemy):
 
 def draw_demobat(enemy):
     phase = enemy.get("wing_phase", game_time * 10.0)
-    amplitude = 48 if enemy["state"] == "RETREAT" else 22 if enemy["state"] == "RECOVER" else 36
+    amplitude = 40 if enemy["state"] == "RETREAT" else 20 if enemy["state"] == "RECOVER" else 30
     flap = math.sin(phase + 0.35 * math.sin(phase)) * amplitude
-    fold = 12 + max(0, math.cos(phase + 0.6)) * 26
-    body, membrane, bone = (0.065, 0.067, 0.075), (0.14, 0.105, 0.11), (0.25, 0.21, 0.20)
+    fold = 8 + max(0, math.cos(phase + 0.6)) * 14
+    body, membrane, bone = (0.065, 0.067, 0.075), (0.115, 0.115, 0.13), (0.20, 0.18, 0.18)
     glPushMatrix()
     glTranslatef(enemy["x"], enemy["y"], enemy["z"])
     glRotatef(enemy.get("heading", 0), 0, 0, 1)
     glRotatef(enemy.get("bank", 0), 0, 1, 0)
     glRotatef(-enemy.get("flight_pitch", 0), 1, 0, 0)
-    draw_ellipsoid(0, 0, 0, 19, 23, 16, body, True)
-    draw_ellipsoid(0, -18, 4, 13, 11, 12, body)
+    draw_ellipsoid(0, 0, 0, 17, 21, 13, body, True)
+    draw_ellipsoid(0, -18, 4, 11, 10, 10, body)
     draw_ellipsoid(0, -27, 0, 8, 5, 5, (0.11, 0.085, 0.085))
     for side in (-1, 1):
-        draw_segment(side * 8, -16, 10, side * 13, -15, 31, 6, body, 0.2)
+        draw_segment(side * 8, -16, 10, side * 12, -15, 26, 5, body, 0.2)
         draw_ellipsoid(side * 6, -27, 7, 2, 1.8, 1.7, (0.56, 0.07, 0.065))
         draw_segment(side * 5, -30, -1, side * 5, -30, -6, 1.1, bone, 0.1)
         draw_segment(side * 8, 14, -8, side * 12, 25, -17, 3, body, 1)
@@ -2203,14 +2224,14 @@ def draw_demobat(enemy):
         glRotatef(side * flap, 0, 1, 0)
         glColor3f(*membrane)
         glBegin(GL_QUADS)
-        for v in ((0, 0, 0), (side * 43, -8, 10), (side * 40, 23, -8), (0, 22, -11)):
+        for v in ((0, 0, 0), (side * 43, -8, 10), (side * 40, 28, -8), (0, 26, -11)):
             glVertex3f(*v)
         glEnd()
         draw_segment(0, 0, 0, side * 43, -8, 10, 3, bone, 1.8)
         glTranslatef(side * 43, -8, 10)
         glRotatef(side * fold, 0, 1, 0)
-        outline = ((side * 48, 5, -13), (side * 32, 20, -24),
-                   (side * 23, 10, -17), (side * 10, 29, -26), (0, 23, -18))
+        outline = ((side * 60, -2, -8), (side * 48, 22, -24),
+                   (side * 34, 15, -18), (side * 22, 34, -29), (0, 28, -18))
         glBegin(GL_QUADS)
         for a, b in zip(outline, outline[1:]):
             glColor3f(*membrane)
@@ -2238,13 +2259,6 @@ def draw_creature(enemy):
     else:
         draw_demobat(enemy)
     glPopMatrix()
-
-
-def draw_enemies():
-    for enemy in sorted(enemies, key=lambda e: view_depth(e["x"], e["y"], e["z"]), reverse=True):
-        if enemy["level"] != world["level"]:
-            continue
-        draw_creature(enemy)
 
 
 def draw_vecna():
@@ -2488,6 +2502,21 @@ def draw_hud():
     draw_text(18, 775, f"THE VEIL / {LEVEL_NAMES[level]}")
     draw_text(18, 748, f"HP {int(player['health'])}  Score {world['score']}  "
               f"{weapon['name']} {weapon['ammo']}/{weapon['reserve']}")
+    if puzzle["mode"]:
+        names, compass = ("OUTER", "MIDDLE", "INNER"), ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+        values = "   ".join(f"{name} {compass[puzzle['steps'][i]]}" +
+                           (" OK" if puzzle["steps"][i] == PUZZLE_SOLUTION[i] and
+                            abs((puzzle["angles"][i] - PUZZLE_SOLUTION[i] * 45 + 180) % 360 - 180) < 0.5 else "")
+                           for i, name in enumerate(names))
+        draw_text(18, 700, "HAWKINS LAB LOCKDOWN / restore the bridge mechanism")
+        draw_text(18, 670, values)
+        draw_text(18, 642, "North faces home. The reflection points South. Escape lies East.")
+        draw_text(18, 614, f"Selected: {names[puzzle['selected']]} / highlighted in brass")
+        for x, y, label in ((490, 555, "N"), (720, 400, "E"), (490, 165, "S"), (275, 400, "W")):
+            draw_text(x, y, label)
+        draw_text(18, 65, "Align the markers, then wait for the door and bridge to open.")
+        draw_text(18, 35, "J/L rotate | K next ring | E leave")
+        return
     if world["encounter"] and boss["health"] > 0:
         state = ("STRIKE WINDUP - MOVE" if boss.get("melee_timer", 0) > 0.2 else
                  "VULNERABLE - FIRE" if boss["vulnerable_timer"] > 0 else "DODGE THE CAST")
@@ -2502,13 +2531,13 @@ def draw_hud():
         draw_text(18, 695, f"{enemy['type'].title()}  {int(enemy['health'])}/{int(enemy['max_health'])}")
     if level != 1 and not puzzle["mode"]:
         state = "BROKEN" if shield["durability"] <= 0 else "ACTIVE" if shield["active"] else "READY"
-        draw_text(18, 668, f"Shield {int(shield['durability'])}/100 {state} [F]   Corruption {int(player['corruption'])}%")
+        draw_text(18, 668, f"Shield {int(shield['durability'])}/100 {state}   Corruption {int(player['corruption'])}%")
         if game_time < shield["hint_until"]:
-            draw_text(18, 145, "Psychic bolts damage HP and raise corruption. F: shield; melee bypasses it.")
+            draw_text(18, 145, "F: deploy/retract shield. Blocks mouth and psychic bolts; melee bypasses it.")
     if level == 1:
         objective = "Defeat five Demobats. Aim at their bodies during approach and recovery." if not combat_complete(1) else "The dimensional tear is open. Follow the abandoned street."
     elif level == 2:
-        objective = ("Follow the pale trail. Survive the wilderness and inspect the HNL lock." if not puzzle["solved"] else
+        objective = ("Restore the laboratory bridge mechanism. Follow the pale trail." if not puzzle["solved"] else
                      "Lock released. The laboratory bridge is extending." if puzzle["bridge"] < 1 else
                      "Cross the bridge; clear the remaining threats in the northern laboratory." if not combat_complete(2) else
                      "Cross the laboratory bridge to the northern rift." if world["domain_open"] else
@@ -2541,8 +2570,8 @@ def draw_hud():
         draw_text(18, 641, f"{name}: {bearing} / {int(math.hypot(dx, dy))} units")
         if math.dist((player["x"], player["y"]), SUPPLY_POS[level]) < 90:
             draw_text(18, 612, "Supply cache: approach to replenish low pistol ammunition.")
-    controls = "WASD move | Arrows aim | Click/Space fire | 1/2 guns | R reload | E use"
-    draw_text(18, 35, "E leave | J/L rotate | K select next ring" if puzzle["mode"] else controls + (" | F shield | Q resist" if level != 1 else ""))
+    controls = "WASD move | Arrows aim | Click/Space fire | 1/2 weapons"
+    draw_text(18, 35, "R reload | 1/2 change weapon" if weapon["ammo"] == 0 else controls)
     if not puzzle["mode"]:
         draw_text(493, 402, "+")
     if time.time() < message_until:
@@ -2553,17 +2582,6 @@ def draw_hud():
         draw_text(405, 360, f"FINAL SCORE {world['score']}")
     elif world["elapsed"] is not None:
         draw_text(340, 170, f"CROSSING... {int(100 * world['elapsed'] / TRAVEL_DURATION)}%")
-    elif puzzle["mode"]:
-        for x, y, label in ((490, 555, "N"), (720, 400, "E"), (490, 165, "S"), (275, 400, "W")):
-            draw_text(x, y, label)
-        names, compass = ("OUTER", "MIDDLE", "INNER"), ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
-        values = "   ".join(f"{name} {compass[puzzle['steps'][i]]}" for i, name in enumerate(names))
-        draw_text(18, 670, f"RING LOCK: selected {names[puzzle['selected']]}   {values}")
-        draw_text(18, 643, "J/L rotate | K next ring | E leave")
-        matched = sum(puzzle["steps"][i] == target for i, target in enumerate(PUZZLE_SOLUTION))
-        draw_text(18, 616, f"{matched}/3 alignments correct. Match the archive; the mirror reverses the middle.")
-        if puzzle["inspect_time"] >= 6:
-            draw_text(18, 589, "Hawkins archive: N / N / E. A reflected North faces the opposite direction.")
     elif level == 2 and math.dist((player["x"], player["y"]), PUZZLE_POS) <= 180 and not puzzle["solved"]:
         draw_text(265, 170, "Press E to operate the mechanical lock")
     else:
@@ -2577,7 +2595,7 @@ def draw_hud():
                 prompt = f"Press E to Enter {name}"
             draw_text((WINDOW_WIDTH - len(prompt) * 9) / 2, 170, prompt)
     if game_time < world["title_until"] and not game_over and not victory:
-        title = f"LEVEL {level} - {LEVEL_NAMES[level]}"
+        title = f"LEVEL {level} / {('SURVIVE', 'BREAK THROUGH', 'ESCAPE')[level - 1]}"
         draw_text((WINDOW_WIDTH - len(title) * 9) / 2, 600, title)
         intro = {1: "Clear the bat infestation, then follow the street north.",
                  2: "Follow the pale trail: wilderness, lock, bridge, then Vecna.",
