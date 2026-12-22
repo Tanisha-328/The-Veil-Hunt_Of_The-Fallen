@@ -1,6 +1,6 @@
 # THE VEIL - Hunt of the Fallen
 
-A procedural 3D survival-horror shooter inspired by Stranger Things. Clear fallen Hawkins, cross into its corrupted mirror, unlock Hawkins Laboratory, and confront Vecna. The playable entry point is **`veil_features_1_2_3_reference_scene.py`**.
+A procedural 3D survival-horror shooter inspired by Stranger Things. Clear fallen Hawkins, survive the Upside Down, unlock the laboratory route, defeat Vecna, and escape his collapsing dimension. The single playable entry point is **`veil_features_1_2_3_reference_scene.py`**.
 
 ## Run on Windows / VS Code
 
@@ -27,10 +27,11 @@ If `glutInit` is unavailable, install the **same architecture** freeglut runtime
 | Left mouse button / Space | Fire |
 | 1 / 2 | Pistol / flare gun |
 | R | Reload; restart after death or victory |
-| E | Use nearby rift or enter/leave the mechanical lock |
+| E | Use nearby travel/escape rift or enter/leave the mechanical lock |
 | J / L | Rotate selected puzzle ring anticlockwise / clockwise |
 | K | Select next ring |
 | F | Deploy/retract shield in Levels 2 and 3 |
+| Q | Resist possession; eight presses release the player |
 | Window close / Alt+F4 | Exit |
 
 Movement and aiming use GLUT press/repeat events. Mouse movement does not aim. Repeated fire inputs obey the weapon's firing delay.
@@ -38,10 +39,10 @@ Movement and aiming use GLUT press/repeat events. Mouse movement does not aim. R
 ## Progression
 
 1. **Fallen Hawkins:** defeat five Demobats in controlled waves. Aim at their bodies during approaches and brief recovery pauses. Once the tear opens, follow the abandoned street north and press E nearby.
-2. **The Upside Down:** explore the entrance streets, laboratory outskirts, and northern passage. Follow ground chevrons, HNL signs, and the HUD's direction/distance cue. Eight combat threats appear as you advance: seven faster Demogorgons and one Demobat. Demogorgons telegraph mouth bolts; dodge, interrupt the windup by shooting, or shield them.
-3. **Vecna's Final Domain:** after clearing Level 2, solving the lock, and forcing Vecna to retreat, cross the northern tear. Vecna advances, casts psychic attacks, uses close strikes, changes phases, and summons at most two living creatures at a time. Fire during the displayed vulnerability windows. Defeat him for victory and the final score.
+2. **The Upside Down:** cross a spacious black-and-crimson wilderness, the laboratory lock/bridge, and the northern passage. Follow the pale trail and HUD direction/distance cue. Eight combat threats appear as you advance: seven faster Demogorgons and one Demobat. Demogorgons telegraph mouth bolts; dodge, interrupt the windup by shooting, or shield them. Sparse living vines guard selected encounters.
+3. **Vecna's Final Domain:** after clearing Level 2, solving the lock, and forcing Vecna to retreat, cross the northern tear. Vecna advances, casts psychic attacks, uses close strikes, changes phases, and summons at most two living creatures at a time. Fire during vulnerability windows. Defeating him reveals **three rift anchors** and restores ammunition. Shoot their crimson cores, then reach the separate blue-grey escape rift and press **E within 45 seconds**. Only escaping awards victory; a closed rift means game over.
 
-Waves and first visits to dimensions provide modest health/ammunition recovery. Marked supply crates replenish low pistol ammunition and a little health, with a 20-second cooldown, so ammunition exhaustion has a recovery route. The flare gun is particularly effective against bats and can destroy the existing stationary vine barriers.
+Waves and first visits to dimensions provide modest health/ammunition recovery. Marked supply crates replenish low pistol ammunition and a little health, with a 20-second cooldown. The flare gun is particularly effective against bats and living vines. The ending's escape rift is inside Level 3's movement bounds, separate from ordinary travel gateways.
 
 ## Mechanical lock
 
@@ -66,12 +67,18 @@ Floating blue-grey crystals on the Level 2/3 combat routes restore up to 25 dura
 
 - **Health:** reduced by melee and unblocked projectile hits; zero means death.
 - **Shield durability:** spent blocking projectiles; crystals restore it.
-- **Corruption:** tracked separately for psychic exposure. Mouth bolts do not add corruption. Full possession/levitation remains Member 03's integration work.
+- **Corruption:** unblocked psychic hits, bat strikes and Vecna's final-phase influence build it. Mouth bolts do not add corruption. Reaching 100 triggers possession and levitation: movement and shooting are restricted, the camera pulls back, and the HUD counts eight Q presses. Resistance releases the player; height and camera recover smoothly. The shield blocks projectile corruption, but cannot prevent melee, vines or proximity influence.
 
-Scores: Demobat 150, Demogorgon 100, puzzle 300, final Vecna defeat 1,000. The required path totals 2,900 before optional summoned-enemy kills.
+## Living vines and the ending
+
+Five living vines are shared across Levels 2 and 3. They grow toward approaching players, bend, and can constrict and damage them. Keep clear or select **2**, aim at a visible vine segment, and fire a flare. Pistol bullets cannot burn vines. Destruction immediately releases a trap and clears its collision, followed by a falling animation. An undestroyed vine releases its hold after 2.2 seconds and rests briefly, allowing escape even without flares. Vecna can awaken nearby vines during later phases; alternate routes remain available.
+
+Rift anchors become damageable only after the final boss dies. Each takes four pistol hits or two flare hits. The third anchor starts the collapse, falling fragments and shrinking escape rift. Follow the HUD bearing south to the rift at **(0, -245)** and press E nearby. Restart resets every enemy, puzzle, crystal, vine, possession state, anchor and ending timer.
+
+Scores: Demobat 150, Demogorgon 100, puzzle 300, vine 50, final Vecna defeat 1,000, each anchor 200, escape 500. The required path totals **4,000**, plus destroyed vines and optional summoned enemies.
 
 ## Scope and graphics restrictions
 
-Features 1-6 are implemented: first-person combat/weapons, creature AI, Vecna's three health phases, dimensional transformation, independent mechanical rings/door/bridge, and deployable shield/crystals. Member 03's possession, living-vine traps, and final rift destruction/escape are not claimed as complete.
+All nine features are integrated: (1) first-person combat/weapons, (2) Demogorgon/Demobat AI, (3) Vecna's three health phases, (4) dimensional gateways, (5) mechanical rings/door/bridge, (6) shield/crystals, (7) possession/levitation/resistance, (8) living vines/traps, and (9) anchors/collapse/final escape. Member 03's event systems were adapted into the current game; the older standalone executable remains in Git history.
 
-The playable entry point restricts every OpenGL/GLU/GLUT function to the **36 explicitly called functions in the faculty Lab 03 template**, with the original five callbacks. No lighting, blending, fog, textures, shaders, model loaders, or extra input callbacks are used there. Geometry colours and coarse drawing order supply depth; some overlap artefacts remain under this restriction. The window is fixed at 1000 x 800. Native graphics drivers/freeglut are required; this is a desktop game, not a website. Other teammate prototypes are preserved separately.
+Every OpenGL/GLU/GLUT function is restricted to the **36 explicitly called functions in the faculty Lab 03 template**, with the original five callbacks. No lighting, blending, fog, textures, shaders, model loaders, or extra input callbacks are used. Geometry colours and coarse drawing order supply depth; some overlap artefacts remain under this restriction. The window is fixed at 1000 x 800. Native graphics drivers/freeglut are required; this is a desktop game.
