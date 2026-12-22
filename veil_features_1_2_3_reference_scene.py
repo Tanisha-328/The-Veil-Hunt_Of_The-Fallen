@@ -77,8 +77,9 @@ gateways = [
 TRAVEL_DURATION = 2.8
 
 WORLD_BLOCKERS = {1: tuple(b[:5] for b in TOWN_BUILDINGS) + ((130, 35, 90, 26, 45),),
-                  2: ((0, 1170, 118, 32, 80), (-520, 1760, 160, 260, 180),
-                      (520, 1760, 160, 260, 200)), 3: ()}
+                  2: ((0, 1170, 132, 32, 190), (-520, 1760, 160, 260, 180),
+                      (520, 1760, 160, 260, 200), (-520, 2130, 170, 150, 145),
+                      (520, 2170, 170, 170, 160)), 3: ()}
 PUZZLE_POS = (0.0, 1170.0)
 PUZZLE_SOLUTION = (0, 4, 2)
 puzzle = {"steps": [2, 6, 5], "angles": [90.0, 270.0, 225.0], "selected": 0,
@@ -585,6 +586,8 @@ def update_puzzle(dt):
 def collision_boxes():
     boxes = list(WORLD_BLOCKERS[world["level"]])
     if world["level"] == 2:
+        x, y, width, depth, height = boxes[0]
+        boxes[0] = (x - 220 * puzzle["door"], y, width, depth, height)
         edge = LEVEL_BOUNDS[2][1]
         for side in (-1, 1):
             boxes.append((side * (edge + 90) / 2, LAB_DOOR, edge - 90, 24, 145))
@@ -1570,6 +1573,7 @@ def draw_puzzle():
     draw_box(0, LAB_DOOR, 152, 230, 30, 16, metal)
     draw_world_label(-48, LAB_DOOR - 18, 151, "HNL / NORTH PASSAGE")
     x, y = PUZZLE_POS
+    x -= 220 * puzzle["door"]
     draw_box(x, y, 37, 118, 32, 74, (0.09, 0.10, 0.12))
     draw_box(x, y + 5, 126, 132, 15, 122, (0.045, 0.052, 0.065))
     for i, radius in enumerate((52, 36, 21)):
@@ -1923,8 +1927,7 @@ def draw_floor():
         for x, y in ((left - 70, BRIDGE_START), (right + 70, BRIDGE_START), (right + 70, BRIDGE_END), (left - 70, BRIDGE_END)):
             glVertex3f(x, y, -70)
     if world["level"] == 2:
-        route = ((0, -800), (-120, -300), (0, 350), (0, 1000),
-                 (-150, 1100), (-150, 1280), (0, LAB_DOOR), (0, BRIDGE_START))
+        route = ((0, -800), (-120, -300), (0, 350), (0, 1000), (0, LAB_DOOR), (0, BRIDGE_START))
         paths = list(zip(route, route[1:])) + [((0, BRIDGE_END), (120, 1900)),
                                               ((120, 1900), (0, 2320))]
     else:
@@ -2438,8 +2441,8 @@ def navigation_target():
             return "Lock approach", (0, 850)
         if not puzzle["solved"]:
             return "HNL mechanical lock", (0, PUZZLE_POS[1] - 150)
-        if player["y"] < LAB_DOOR - 70:
-            return "Path around lock", (-150, LAB_DOOR - 70)
+        if player["y"] < LAB_DOOR - 35:
+            return "Open laboratory entrance", (0, LAB_DOOR - 35)
         if player["y"] < BRIDGE_END + 35:
             return "Laboratory bridge", (0, BRIDGE_END + 50)
         if not combat_complete(2):
