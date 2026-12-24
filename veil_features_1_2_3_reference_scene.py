@@ -4,8 +4,6 @@ from OpenGL.GLU import *
 
 import math
 import time
-
-# Faculty Lab 03 graphics only.
 WINDOW_WIDTH = 1000
 WINDOW_HEIGHT = 800
 window_api, window_handle, window_rect = None, None, None
